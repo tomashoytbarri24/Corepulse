@@ -22,7 +22,9 @@ Window {
     readonly property bool hover: !!overlayController.data.lineButtonHover
     readonly property Item activeSurface: mode === "line" ? lineSurface : mode === "osd" ? osdSurface : panelSurface
     // Centro del botón en coordenadas de la ventana (overlay.py deja pasar los clics fuera de él).
-    property real buttonX: mode === "line" && showButton ? lineButton.mapToItem(win.contentItem, lineButton.width / 2, 0).x
+    // REBUILD 214: suma de posiciones (reactiva). mapToItem se evaluaba una sola vez y, al
+    // ensancharse la línea con los valores reales, el rayo quedaba fuera de la zona de clic.
+    property real buttonX: mode === "line" && showButton ? lineSurface.x + lineRow.x + lineButton.x + lineButton.width / 2
                          : mode === "osd" && showButton ? 357 * factor : -1000
     property real buttonY: mode === "line" ? height / 2 : 20 * factor
     property real buttonRadius: showButton && (mode === "line" || mode === "osd") ? 11 * factor : 0
