@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <img src="https://img.shields.io/badge/Qt-PySide6%20%2F%20QML-41CD52?style=for-the-badge&logo=qt&logoColor=white">
   <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-REBUILD%20210-8A2BE2?style=for-the-badge">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-REBUILD%20220-8A2BE2?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -49,15 +49,16 @@ Uno para temperaturas, otro para el disco, otro para los FPS, otro para limpiar.
 | 🌐 | **Red avanzada** | Adaptadores, tráfico y Speedtest, con tu IP escondida detrás de un 👁️ |
 | 🎨 | **Temas** | 15 paletas con estilo **Liquid Glass** 🫧 |
 
-### 🆕 Novedades de la versión actual (REBUILD 210)
+### 🆕 Novedades de la versión actual (REBUILD 220)
 
-- Overlay dibujado con Qt dentro de CorePulse, en dos estilos (avanzado y minimalista) y con panel rápido; ya no usa un ejecutable externo.
-- Medición de FPS por eventos de Windows (ETW) más estable, con una sesión de captura propia por cada arranque.
-- Benchmark en tres pasos con veredicto e historial.
-- Compatibilidad con Windows en español: las respuestas de la consola se leen con la página de códigos del sistema.
-- Instalador para Windows con PyInstaller e Inno Setup.
+- **Gráfica integrada:** CorePulse detecta la GPU integrada (Intel Iris Xe, UHD, Radeon Graphics) y muestra su uso, memoria compartida, temperatura, frecuencia y consumo, también en equipos que tienen una dedicada.
+- **Lectura directa de la GPU:** DXGI y contadores de Windows (PDH) reemplazan a PowerShell; cada lectura baja de unos 0,7 s a unos 3 ms.
+- **Avisos sin Internet:** CorePulse AI, el Speedtest y el menú de cuenta muestran un aviso animado con el color del tema y se bloquean; el resto de la app sigue funcionando.
+- **Tendencias:** cada métrica es una línea continua y suave; los tramos sin lecturas se ven tenues y la métrica elegida se resalta.
+- **Barras de desplazamiento** en todas las páginas, con el mismo estilo del Benchmark.
+- **Banners** de los 100 juegos más jugados en las sesiones de juego.
 
-El detalle de cada versión está en [`versiones/HISTORIAL.md`](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20sistema/Aplicaci%C3%B3n/CorePulse_REBUILD_210/versiones/HISTORIAL.md) 📜
+El detalle de cada versión está en [`versiones/HISTORIAL.md`](FASE%203/Evidencias%20Proyecto/Evidencias%20de%20sistema/Aplicaci%C3%B3n/CorePulse_REBUILD_220/versiones/HISTORIAL.md) 📜
 
 ---
 
@@ -183,11 +184,12 @@ Las prioridades del producto se acuerdan entre los tres integrantes (dueño del 
 | Definition of Done | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Definition_of_Done.md` |
 | Requisitos no funcionales | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Requisitos_No_Funcionales.md` |
 | Diagramas UML | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Diagramas_UML.md` |
-| Plan de pruebas (unitarias, integración, rendimiento y seguridad) | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Plan_de_Pruebas.md` |
+| Plan de pruebas Fase 2 (unitarias, integración, rendimiento y seguridad) | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Plan_de_Pruebas.md` |
 | Manual técnico (instalación, configuración, compilación y despliegue) | `FASE 2/Evidencias Proyecto/Evidencias de documentación/Manual_Tecnico.md` |
 | Modelo de datos y diagramas entidad-relación | `FASE 2/Evidencias Proyecto/Evidencias de sistema/Base de datos/modelo_datos.md` |
-| Registro de versiones (incrementos) | `FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210/versiones/HISTORIAL.md` |
-| Pruebas automatizadas | `FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210/tests/` |
+| Plan de pruebas Fase 3 (REBUILD 220, resultados finales) | [`FASE 3/Evidencias Proyecto/Evidencias de documentación/Plan_de_Pruebas.md`](FASE%203/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan_de_Pruebas.md) |
+| Registro de versiones (incrementos) | `FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220/versiones/HISTORIAL.md` |
+| Pruebas automatizadas | `FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220/tests/` |
 | Planificación inicial (Fase 1) | `FASE 1/Evidencias Grupales/1.5_GuiaEstudiante_Fase1_CorePulse.docx` |
 
 ---
@@ -201,9 +203,11 @@ Las prioridades del producto se acuerdan entre los tres integrantes (dueño del 
 | `FASE 2/Evidencias Individuales/` | Diarios de reflexión y autoevaluaciones de cada integrante |
 | `FASE 2/Evidencias Proyecto/Presentación Proyecto/` | Presentación del proyecto |
 | `FASE 2/Evidencias Proyecto/Evidencias de documentación/` | Documento de inicio, Product Vision, división de áreas y retrospectivas |
-| `FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/` | Código fuente: aplicación de escritorio (`CorePulse_REBUILD_210`) y sitio web (`CorePulse-web`) |
+| `FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/` | Código fuente de la Fase 2: aplicación de escritorio (`CorePulse_REBUILD_210`) y sitio web (`CorePulse-web`) |
 | `FASE 2/Evidencias Proyecto/Evidencias de sistema/Base de datos/` | Scripts SQL, modelo de datos y diagramas entidad-relación |
-| `FASE 3/` | Evidencias de la Fase 3 |
+| `FASE 3/Evidencias Individuales/` | Diarios de reflexión y autoevaluaciones de la Fase 3 |
+| `FASE 3/Evidencias Proyecto/Evidencias de documentación/` | Plan de pruebas de la Fase 3 |
+| `FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/` | Versiones de la Fase 3 de la aplicación de escritorio; la actual es `CorePulse_REBUILD_220` |
 
 **Cómo ejecutar el sistema en local:** las instrucciones completas están en [`FASE 2/Evidencias Proyecto/Evidencias de sistema/README.md`](FASE%202/Evidencias%20Proyecto/Evidencias%20de%20sistema/README.md).
 
@@ -216,7 +220,7 @@ Las prioridades del producto se acuerdan entre los tres integrantes (dueño del 
 
 ```bash
 # 1️⃣ Entrá a la carpeta de la versión actual
-cd "FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210"
+cd "FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220"
 
 # 2️⃣ Doble clic o desde la terminal
 Iniciar_CorePulse.bat
@@ -224,7 +228,7 @@ Iniciar_CorePulse.bat
 
 > ☕ La primera vez tarda un poco: prepara su propio entorno de Python e instala lo que necesita.
 > Requisitos: **Windows 10/11 de 64 bits** y **Python 3.12+**.
-> El encabezado de la app debe decir **Rebuild 210**. Los informes se guardan en `%LOCALAPPDATA%\CorePulse\reportes`.
+> El encabezado de la app debe decir **Rebuild 220**. Los informes se guardan en `%LOCALAPPDATA%\CorePulse\reportes`.
 
 ---
 
@@ -235,9 +239,9 @@ Iniciar_CorePulse.bat
 <p>
   <img src="https://img.shields.io/badge/Python-~25.700_l%C3%ADneas-3776AB?logo=python&logoColor=white">
   <img src="https://img.shields.io/badge/QML-~11.100_l%C3%ADneas-41CD52?logo=qt&logoColor=white">
-  <img src="https://img.shields.io/badge/pruebas_Python-517-brightgreen?logo=pytest&logoColor=white">
+  <img src="https://img.shields.io/badge/pruebas_Python-559-brightgreen?logo=pytest&logoColor=white">
   <img src="https://img.shields.io/badge/pruebas_Worker-61-brightgreen?logo=nodedotjs&logoColor=white">
-  <img src="https://img.shields.io/badge/historial-210_versiones_REBUILD-orange">
+  <img src="https://img.shields.io/badge/historial-220_versiones_REBUILD-orange">
 </p>
 
 ### 🗺️ El mapa del tesoro (arquitectura)
@@ -257,7 +261,7 @@ flowchart LR
 y lo pesado (WMI, sensores, NVIDIA-SMI) corre en hilos o procesos aparte para que la UI no se congele 🧊.
 
 <details>
-<summary>📂 <b>¿Qué hay en cada carpeta?</b> (dentro de <code>FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210/</code>)</summary>
+<summary>📂 <b>¿Qué hay en cada carpeta?</b> (dentro de <code>FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220/</code>)</summary>
 
 <br>
 
@@ -293,7 +297,7 @@ Todo vive en `%LOCALAPPDATA%\CorePulse`:
 ### 🏃 Ejecutar y probar
 
 ```bash
-cd "FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210"
+cd "FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220"
 
 # ▶️ Arrancar (prepara el entorno aislado la primera vez)
 Iniciar_CorePulse.bat
@@ -302,13 +306,15 @@ Iniciar_CorePulse.bat
 python -B -m pytest -p no:cacheprovider -q tests
 ```
 
+> 🧪 **Plan de pruebas Fase 3:** 559 pruebas en la REBUILD 220, con 467 aprobadas. Integración, rendimiento, seguridad y las pruebas de cada versión nueva (GPU integrada, sin Internet, Tendencias) pasan al 100 %. Casos, criterios y análisis de los fallos en [`Plan_de_Pruebas.md`](FASE%203/Evidencias%20Proyecto/Evidencias%20de%20documentaci%C3%B3n/Plan_de_Pruebas.md).
+
 **Dependencias** (se instalan solas): `PySide6` · `psutil` · `pythonnet` · `HardwareMonitor`
 
 ---
 
 ## ☁️ CorePulse AI Cloud
 
-El servidor de la IA vive en `FASE 2/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_210/cloud/corepulse-ai/`: un **Cloudflare Worker** (`corepulse-ai-cloud`) publicado en **`https://ai.corepulse.cl`**. La app lo usa por defecto: el usuario no configura URL ni claves.
+El servidor de la IA vive en `FASE 3/Evidencias Proyecto/Evidencias de sistema/Aplicación/CorePulse_REBUILD_220/cloud/corepulse-ai/`: un **Cloudflare Worker** (`corepulse-ai-cloud`) publicado en **`https://ai.corepulse.cl`**. La app lo usa por defecto: el usuario no configura URL ni claves.
 
 | Pieza | Detalle |
 |---|---|
@@ -342,7 +348,7 @@ El servidor de la IA vive en `FASE 2/Evidencias Proyecto/Evidencias de sistema/A
 Desde PowerShell, con Node.js 22+:
 
 ```powershell
-cd "FASE 2\Evidencias Proyecto\Evidencias de sistema\Aplicación\CorePulse_REBUILD_210\cloud\corepulse-ai"
+cd "FASE 3\Evidencias Proyecto\Evidencias de sistema\Aplicación\CorePulse_REBUILD_220\cloud\corepulse-ai"
 npm.cmd install          # 📦 dependencias (Wrangler 4.151.1 fijado)
 npm.cmd run verify       # ✅ sintaxis + 61 pruebas (simuladas, no gastan tokens)
 npm.cmd audit            # 🔍 revisar antes de publicar; nunca "npm audit fix --force" a ciegas
