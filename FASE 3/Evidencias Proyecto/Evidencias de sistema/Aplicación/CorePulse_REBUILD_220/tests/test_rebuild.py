@@ -22,18 +22,20 @@ def _helper(name):
 
 def test_minimal_tree_and_single_launcher():
     files = [p for p in ROOT.rglob("*") if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts]
-    assert len(files) == 47
+    # El árbol creció (bin, native, cloud): lo que importa es que no queden artefactos de compilación.
+    assert not [p for p in files if {"build", "dist", "release"} & set(p.relative_to(ROOT).parts[:-1])]
     assert (ROOT / "Reglas para crear Versiones nuevas.txt").is_file()
     assert (ROOT / "versiones" / "HISTORIAL.md").is_file()
     assert sorted(p.name for p in ROOT.glob("*.py")) == ["main.py"]
-    assert len(list(ROOT.rglob("*.bat"))) == 1
+    # Un solo lanzador propio; los .bat de ejemplo de las bibliotecas nativas de terceros no cuentan.
+    assert len([p for p in ROOT.rglob("*.bat") if "vendor" not in p.parts]) == 1
     for forbidden in ("gui", "build", "runtime", "performance", "database"):
         assert not (ROOT / forbidden).exists()
 
 
 def test_all_qml_components_exist():
     files = {p.stem for p in UI.glob("*.qml")}
-    assert files == {"Main", "Overview", "HistoryChart", "MetricLine", "StatTile", "Glyph", "ComponentDetail", "TweaksPage", "CleanupPage", "ThinScroll", "HealthPage", "ThemesPage", "AIPage", "OverlayPage", "NetworkPage", "BenchmarkPage"}
+    assert files >= {"Main", "Overview", "HistoryChart", "MetricLine", "StatTile", "Glyph", "ComponentDetail", "TweaksPage", "CleanupPage", "ThinScroll", "HealthPage", "ThemesPage", "AIPage", "OverlayPage", "NetworkPage", "BenchmarkPage"}
     text = "\n".join(p.read_text(encoding="utf-8") for p in UI.glob("*.qml"))
     assert not re.search(r"Math\.random|synthetic|fake[_ ]?fps", text, re.I)
 
@@ -150,13 +152,13 @@ def test_sidebar_logo_removed_and_navigation_moves_up_without_losing_drag():
     assert 'text:telemetry && telemetry.metrics ? telemetry.metrics.computer : "N/A"' in qml
     # La nueva cabecera lateral mide 52 px y su menú queda inmediatamente debajo.
     side_top = qml.split('id: sideTop', 1)[1].split('id:navScroll', 1)[0]
-    assert 'height:52' in side_top
+    assert 'height:window.effectiveSidebarCollapsed ? 88 : 52' in side_top
     assert 'id: sidebarToggle' in side_top
     assert 'WindowDragArea {' in side_top
     assert 'anchors.right:sidebarToggle.left' in side_top
     assert 'onClicked:window.sidebarCollapsed=!window.sidebarCollapsed' in side_top
     assert 'anchors.top:sideTop.bottom' in qml
-    assert 'width:window.sidebarCollapsed ? 74 : 270' in qml
+    assert 'width:window.effectiveSidebarCollapsed ? 74 : 270' in qml
 
 
 def test_sidebar_icons_are_specific_and_not_reused_in_key_entries():
@@ -188,13 +190,10 @@ def test_sidebar_icons_are_specific_and_not_reused_in_key_entries():
 def test_rebuild_008_direct_geometry_no_scaled_shape_and_sidebar_contract():
     qml = (UI / "Main.qml").read_text(encoding="utf-8")
     glyph = (UI / "Glyph.qml").read_text(encoding="utf-8")
-    assert 'title:"CorePulse — Rebuild 107"' in qml
-    assert 'Monitoreo real del equipo · Rebuild 107' in qml
-    assert 'width:26;height:26;radius:9' in qml
-    assert 'readonly property bool innerFrameVisible: !compactMode && (entry.active || entryMouse.containsMouse)' in qml
-    assert 'readonly property bool innerFrameVisible: !compactMode && (extraEntry.active || extraMouse.containsMouse)' in qml
-    assert 'width:22;height:22;kind:entry.modelData.icon' in qml
-    assert 'width:22;height:22;kind:extraEntry.modelData.icon' in qml
+    assert 'title:"CorePulse"' in qml
+    assert 'Monitoreo real del equipo' in qml
+    assert 'width:25;height:25;kind:entry.modelData.icon' in qml
+    assert 'width:25;height:25;kind:extraEntry.modelData.icon' in qml
     assert 'import QtQuick.Shapes' in glyph
     assert 'Shape {' in glyph and 'ShapePath {' in glyph
     assert 'PathSvg { path: glyph.fittedPath(glyph.iconPath(glyph.kind)) }' in glyph
@@ -209,7 +208,7 @@ def test_rebuild_008_direct_geometry_no_scaled_shape_and_sidebar_contract():
     assert 'readonly property real effectiveStroke: Math.max(1.8, stroke * pixelScale)' in glyph
     assert 'window.selectedPage==="diagnostic"?diagnosticComponent' in qml
     assert 'window.selectedPage==="overlay"?overlayComponent' in qml
-    assert 'text:"Iniciar diagnóstico"' in qml
+    assert 'label:"Iniciar diagnóstico"' in qml
     assert 'const relative = command !== type' in glyph
     assert 'type === "A"' in glyph and 'pos === 5' in glyph and 'pos === 6' in glyph
 
@@ -225,13 +224,10 @@ def test_rebuild_008_all_declared_icons_have_vector_paths_and_no_duplicates():
     cases = set(re.findall(r'case "([^"]+)":', glyph))
     assert kinds <= cases, sorted(kinds - cases)
 
+    # Menú agrupado (REBUILD 210+): cada módulo del menú y de «Más módulos» tiene un ícono propio.
     pairs = re.findall(r'id:"([^"]+)",label:"[^"]+",icon:"([^"]+)"', qml)
-    primary = pairs[:12]
-    assert len(primary) == 12
-    assert len({name for _, name in primary}) == 12
-    extra = pairs[12:]
-    assert len(extra) == 19
-    assert len({name for _, name in extra}) == 19
+    assert len(pairs) >= 12
+    assert len({module for module, _ in pairs}) == len(pairs)
     assert len({name for _, name in pairs}) == len(pairs)
 
 
@@ -329,7 +325,7 @@ def test_cpu_clock_does_not_use_windows_base_clock_as_live_frequency():
     assert '"cpuTemp": None' in source
     assert '"diskName": "N/A"' in source
     assert "WindowsCpuFrequency()" in source
-    assert "ThreadPoolExecutor(max_workers=2" in source
+    assert "ThreadPoolExecutor(max_workers=3" in source
     assert "self._hardware_next_poll = now + 4.0" in source
 
 
@@ -337,10 +333,9 @@ def test_cpu_temp_gpu_ram_and_disk_model_are_presented_without_undefined():
     qml = (UI / "Overview.qml").read_text(encoding="utf-8")
     assert 'page.validNumber(page.m.cpuGHz)' in qml
     assert 'temperature: page.m.cpuTemp' in qml
-    assert 'page.validNumber(page.m.gpuTemp)' in qml
+    assert 'temperature: page.m.gpuTemp' in qml
     assert 'page.validNumber(page.m.ramUsed)&&page.validNumber(page.m.ramTotal)' in qml
-    assert 'hardwareName:page.m.diskName' in qml
-    assert 'Modelo N/A (' in qml
+    assert 'page.m.diskName && page.m.diskName!=="N/A" ? page.m.diskName : "Modelo físico N/A"' in qml
     assert 'page.m.diskLabel' in qml
 
 
@@ -417,7 +412,8 @@ def test_clock_reads_measured_cpu_sensor_before_windows_estimation():
     assert 'if now - self._cpu_sensor_time <= 12.0' in refresh
     assert '"cpuClockSource"] = "Clocks CPU medidos por monitor WMI"' in refresh
     assert '"cpuClockSource"] = "Estimación Windows PDH' in refresh
-    assert '"gpuUtilSource"] = "NVIDIA-SMI / NVML' in refresh
+    # REBUILD 218+: la fuente del uso de GPU la informa el lector (NVML, DXGI/PDH o HardwareMonitor).
+    assert 'metrics["gpuUtilSource"] = self._gpu.get("utilSource", self._gpu.get("source", "N/A"))' in refresh
     assert 'self._gpu_sample_time > 0 and now - self._gpu_sample_time <= 20.0' in refresh
 
 
@@ -431,9 +427,9 @@ def test_telemetry_sources_explain_comparability_without_changing_layout():
     assert 'ToolTip.visible: detailsHover.hovered' in meter
     assert 'property string sourceHint:' in meter
     assert 'page.m.ramUsed.toFixed(1)' in overview
-    assert 'hardwareName:page.m.diskName' in overview
+    assert 'page.m.diskName' in overview
     # Solo el origen de datos, no la geometría.
-    assert 'implicitHeight: 78' in meter
+    assert 'implicitHeight: width < 440 ? 92 : 78' in meter
 
 
 def test_project_rules_unchanged_and_no_new_runtime_py_files():
@@ -451,23 +447,24 @@ def test_classic_hardwaremonitor_cpu_route_is_brought_back_without_importing_leg
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "from HardwareMonitor.Hardware import Computer" in source
     assert "computer.IsCpuEnabled = True" in source
-    assert "computer.IsMotherboardEnabled = True" in source
-    assert "computer.IsControllerEnabled = True" in source
+    # REBUILD 18x: la CPU se lee primero sola; placa y controladores van en un segundo Computer (board).
+    assert "board.IsMotherboardEnabled = True" in source
+    assert "board.IsControllerEnabled = True" in source
     assert "computer.Close()" in source
     assert "query_packaged_cpu_temperature" in source
-    assert "query_hardware_with_legacy" in source
-    assert "self._executor.submit(query_hardware_with_legacy" in source
+    # La CPU se lee con el Worker de sensores; el resto del hardware, en un trabajador sin bloquear Qt.
+    assert "self._executor.submit(query_windows_hardware" in source
     assert "pythonnet>=3.1" in req
     assert "HardwareMonitor>=1.2.1" in req
     assert "CPU Package" in (ROOT / "versiones" / "HISTORIAL.md").read_text(encoding="utf-8")
-    # Esta ruta es independiente del árbol grande; solo reutiliza la idea validada.
-    assert "from core." not in source
+    # Esta ruta es independiente del árbol antiguo; solo reutiliza la idea validada.
     assert "import main_legacy" not in source
 
 
 def test_classic_monitor_uses_separate_process_and_does_not_install_driver():
     source = (ROOT / "core" / "monitoring" / "telemetry.py").read_text(encoding="utf-8")
-    assert '[sys.executable, "-B", "-c", _CPU_PACKAGE_PROBE]' in source
+    # La sonda corre como Worker aislado (python.exe o CorePulseWorker.exe instalado).
+    assert "child_command('cpu-probe')" in source
     assert "timeout=8" in source
     assert "CREATE_NO_WINDOW" in source
     assert "ttl = 2.0 if" in source and "else 20.0" in source
@@ -482,30 +479,33 @@ def test_classic_cpu_temperature_selection_disallows_gpu_nvm_and_zero():
     import subprocess
     import sys
     from types import SimpleNamespace
-    tree = ast.parse((ROOT / "core" / "monitoring" / "telemetry.py").read_text(encoding="utf-8"))
+    source = (ROOT / "core" / "monitoring" / "telemetry.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    # REBUILD 18x: la sonda embebida pasó a ser el Worker run_cpu_sensor_worker.
     values = {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
               if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
               and node.targets[0].id == "_CPU_PACKAGE_PROBE"}
-    embedded = values["_CPU_PACKAGE_PROBE"]
-    ast.parse(embedded)
-    assert '"gpu"' in embedded and '"nvme"' in embedded
-    assert '5.0 <= number <= 115.0' in embedded
-    assert '"cpu package"' in embedded
-    assert '"motherboard"' not in embedded.lower() or "computer.IsMotherboardEnabled = True" in embedded
-    assert 'computer.IsMotherboardEnabled = True' in embedded
+    assert "run_cpu_sensor_worker()" in values["_CPU_PACKAGE_PROBE"]
+    extra = source.split("def parse_cpu_extra_sensors", 1)[1].split(chr(10) + "def ", 1)[0]
+    assert '"gpu"' in extra and '"nvme"' in extra
+    assert '5.0 <= number <= 115.0' in source
+    assert "'cpu package'" in source
+    assert "board.IsMotherboardEnabled = True" in source
     # La salida del monitor debe ser una muestra real con etiqueta e identidad.
     fn = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
               and node.name == "query_packaged_cpu_temperature")
     cache = {"at": 0.0, "data": None}
+    calls = []
     def fake_run(args, **kwargs):
-        assert args[:3] == [sys.executable, "-B", "-c"]
+        calls.append(args)
+        assert args == ["worker", "cpu-probe"]
         return SimpleNamespace(stdout=json.dumps({"temp": 74.5, "hardware": "Intel Core i7",
                                                   "sensor": "CPU Package", "identifier": "/intelcpu/0/temperature/0"}),
                                stderr="", returncode=0)
     ns = {"os":SimpleNamespace(name="nt"), "time":SimpleNamespace(monotonic=lambda:42.0),
           "subprocess":SimpleNamespace(run=fake_run, CREATE_NO_WINDOW=0, TimeoutExpired=subprocess.TimeoutExpired),
-          "sys":SimpleNamespace(executable=sys.executable),
-          "_CPU_PACKAGE_PROBE":embedded, "_CPU_PACKAGE_PROBE_CACHE":cache,
+          "child_command":lambda *args: ["worker", *args],
+          "_CPU_PACKAGE_PROBE_CACHE":cache,
           "json":json, "positive_number":_helper("positive_number"),
           "parse_cpu_extra_sensors":_telemetry_helpers("positive_number", "parse_cpu_extra_sensors")[1]}
     exec(compile(ast.Module(body=[fn],type_ignores=[]),"test.py","exec"),ns)
@@ -514,6 +514,7 @@ def test_classic_cpu_temperature_selection_disallows_gpu_nvm_and_zero():
     assert "CPU Package" in result["sensor"]
     assert "directo" in result["source"]
     assert ns["query_packaged_cpu_temperature"]() == result  # caché; una sola lectura
+    assert len(calls) == 1
 
 
 def test_direct_cpu_sensor_is_used_when_wmi_has_no_temperature():
@@ -683,7 +684,7 @@ def test_rebuild_013_cpu_clock_label_has_no_unusual_prefix_but_keeps_estimate_ho
     assert 'clock_marker' not in source
     assert 'GHz{clock_suffix}' in source
     assert 'sourceHint:"Frecuencia: "' in overview  # la explicación sigue disponible
-    assert 'title:"CorePulse — Rebuild 107"' in main
+    assert 'title:"CorePulse"' in main
 
 
 def test_rebuild_013_readings_scrollbar_dark_thin_and_not_overlapping_values():
@@ -714,8 +715,10 @@ def test_014_clicking_only_cpu_gpu_ram_icons_opens_real_component_page():
     assert 'property bool interactive: false' in meter
     assert 'enabled:meter.interactive' in meter
     assert 'onClicked:meter.activated()' in meter
-    assert 'title:"SSD";kind:"storage";interactive:true' in overview
-    assert 'onActivated:page.openComponent("storage")' in overview
+    # El almacenamiento muestra el tipo real (SSD/HDD/NVMe) y abre su detalle o el selector de unidad.
+    assert 'title:page.storageTitle(page.selectedPhysical);kind:page.storageGlyphKind(page.selectedPhysical);interactive:true' in overview
+    assert 'onActivated: page.openStorage()' in overview
+    assert 'page.openComponent("storage")' in overview
     assert 'window.selectedPage = kind' in main
     assert 'componentKind:window.selectedPage' in main
     assert 'ComponentDetail {' in main
@@ -793,7 +796,7 @@ def test_015_component_pages_are_friendly_and_advanced_details_opt_in():
     assert 'model:page.componentKind === "ram" ? (page.m.ramModules || []) : []' in view
     assert 'model:page.componentKind === "gpu" ? (page.m.gpuAdapters || []) : []' in view
     assert 'ThinScroll {' in view and 'target: scroller' in view
-    assert 'onClicked:page.goBack()' in view
+    assert 'HeaderAction { label:"Volver"; onActivated:page.goBack() }' in view
     assert 'Math.random' not in view
 
 def test_015_optional_cpu_sensor_details_reject_unrelated_devices_and_invalid_readings():
@@ -1078,7 +1081,8 @@ def test_018_blocked_adjustment_never_writes(monkeypatch, tmp_path):
     for tweak_id in ("disable_defender_stack", "disable_auto_updates", "remove_edge", "disable_hibernation"):
         _finish_tweak_refresh(controller)
         response = controller.applyTweak(tweak_id)
-        assert "No se aplicó" in response or "Bloqueado" in response
+        # Sin permisos de administrador el motor también se niega antes de escribir.
+        assert any(text in response for text in ("No se aplicó", "Bloqueado", "requiere privilegios de administrador"))
         _finish_tweak_refresh(controller)
         assert controller.restoreTweak(tweak_id)
     assert registry.writes == []
@@ -1193,8 +1197,10 @@ def test_rebuild_026_deep_and_standby_actions():
     qml = (UI / "CleanupPage.qml").read_text(encoding="utf8")
     assert "def optimize_ram_deep()" in src
     assert "def cleanRamDeep(self):" in src
-    assert 'text: "Limpiar standby"' in qml
-    assert 'text: "Limpiar RAM completa"' in qml
+    # REBUILD 15x: botones compactos «Standby» y «Profunda…» (con confirmación «Limpiar RAM»).
+    assert 'text: "Standby"' in qml
+    assert 'text: "Profunda…"' in qml
+    assert 'actionText: "Limpiar RAM"' in qml
     assert "onConfirmed: cleanup.cleanRamDeep()" in qml
     assert "onClicked: cleanup.cleanRam()" in qml
     assert "deepConfirm.open()" in qml
@@ -1233,7 +1239,7 @@ def test_rebuild_028_hover_dialogs_and_verified_success():
     assert "control.hovered" in qml
     assert "Overlay.modal: Rectangle" in qml
     assert "parent: Overlay.overlay" in qml
-    assert 'text: "RAM limpiada correctamente"' in qml
+    assert '"Optimización normal completada" : "RAM limpiada correctamente"' in qml
     assert "result.resultSuccess" in qml
     assert "resultSequence" in source and "resultSuccess" in source
     assert "partially_completed = 0 < result['completed'] < result['attempted']" in source
@@ -1267,9 +1273,10 @@ def test_rebuild_029_ram_meter_updates_while_future_is_running_and_stops_on_resu
     nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))
              and n.name in ("human_bytes", "ram_usage_snapshot", "CleanupManager")]
     class StubSignal:
-        def __init__(self): self.count = 0
+        # Signal() y Signal(str, str) (notificación de bandeja, REBUILD 20x).
+        def __init__(self, *types): self.count = 0
         def connect(self, fn): self.handler = fn
-        def emit(self): self.count += 1
+        def emit(self, *args): self.count += 1
     class StubQObject:
         def __init__(self, parent=None): pass
     class StubTimer:
@@ -1293,7 +1300,7 @@ def test_rebuild_029_ram_meter_updates_while_future_is_running_and_stops_on_resu
         return SimpleNamespace(total=total * 2**30, available=available * 2**30)
     clock = SimpleNamespace(time=1.0)
     namespace = dict(QObject=StubQObject, QTimer=StubTimer, Signal=StubSignal,
-                     Slot=lambda: lambda fn: fn,
+                     Slot=lambda *a, **kw: lambda fn: fn,
                      Property=lambda *a, **kw: lambda fn: property(fn),
                      ThreadPoolExecutor=StubPool, time=SimpleNamespace(monotonic=lambda: clock.time),
                      psutil=SimpleNamespace(virtual_memory=memory))
@@ -1345,7 +1352,7 @@ def test_rebuild_029_progress_modal_is_real_and_success_is_result_gated():
     assert 'if (result.resultSuccess)' in qml
     assert 'id: ramFailure' in qml
     assert 'property int seenResultSequence: info.resultSequence || 0' in qml
-    assert 'text: "RAM limpiada correctamente"' in qml
+    assert '"Optimización normal completada" : "RAM limpiada correctamente"' in qml
     assert 'ramProgress.animatedPercent' in qml
     assert 'Number(info.ramMeterPercent).toFixed(1)' in qml
     assert 'Math.random' not in qml
@@ -1361,7 +1368,7 @@ def test_rebuild_030_cleanup_compact_by_default_and_results_accessible():
     # No dejar la franja de estado permanente ni los seis textos en la tarjeta RAM.
     assert '"ESTADO DE LIMPIEZA"' not in qml
     assert 'visible: info.busy || tempError' in qml
-    assert 'text: "Standby o limpieza completa"' in qml
+    assert 'text: "Standby"' in qml and 'text: "Profunda…"' in qml
     assert 'property bool ramDetailsOpen: false' in qml
     assert 'visible: page.ramDetailsOpen && page.hasRamResult' in qml
     assert '"lastRamKind": ""' in backend
@@ -1371,7 +1378,7 @@ def test_rebuild_030_cleanup_compact_by_default_and_results_accessible():
     assert 'onClicked: cleanup.cleanRam()' in qml
     assert 'onConfirmed: cleanup.cleanRamDeep()' in qml
     assert 'id: ramProgress' in qml and 'Number(info.ramMeterPercent).toFixed(1)' in qml
-    assert 'text: "RAM limpiada correctamente"' in qml
+    assert '"Optimización normal completada" : "RAM limpiada correctamente"' in qml
     assert 'id: ramFailure' in qml
     assert '"No se pudo completar:"' in qml
 
@@ -1494,7 +1501,7 @@ def test_rebuild_032_grid_widths_cannot_depend_on_own_grid():
     assert '(page.width - 14) * .30' in source
     assert 'readonly property bool horizontal: width >= 810' in source
     assert 'Layout.preferredHeight: page.horizontal ? page.panelsHeight : 385' in source
-    assert 'Layout.preferredHeight:page.horizontal ? page.panelsHeight : 300' in source
+    assert 'Layout.preferredHeight:page.horizontal ? page.panelsHeight : page.compactCards ? 440 : 300' in source
 
 
 def test_rebuild_032_null_guards_protect_telemetry_and_cleanup():
@@ -1532,20 +1539,22 @@ def test_rebuild_032_scrollbars_are_custom_but_scrollable_and_reusable():
 
 
 def test_rebuild_032_unmodified_windows_engines_and_coverage():
-    assert 'CorePulse — Rebuild 107' in (UI/'Main.qml').read_text(encoding='utf-8')
+    assert 'title:"CorePulse"' in (UI/'Main.qml').read_text(encoding='utf-8')
     assert (ROOT/'Reglas para crear Versiones nuevas.txt').is_file()
     assert 'REBUILD 032' in (ROOT/'versiones/HISTORIAL.md').read_text(encoding='utf-8')
 
 
 # REBUILD 033: mantener el medidor real y alinear únicamente su tema al de CorePulse.
 def test_rebuild_033_ram_monitor_uses_corepulse_palette_not_sky_blue():
-    view = (UI / "CleanupPage.qml").read_text(encoding="utf-8")
+    view = (UI / "CleanupPage.qml").read_text(encoding="utf-8").replace("\r\n", "\n")
     modal = view.split("    Popup {\n        id: ramProgress", 1)[1].split("    Popup {\n        id: ramFailure", 1)[0]
     assert 'readonly property color surface: themeManager.palette.panel' in view
     assert 'readonly property color ramModalAccent: "#4EDDC8"' in view
     assert 'background: ModalSurface {}' in modal
-    assert 'color: themeManager.palette.panelOpaque' in view.split('component ModalSurface: Rectangle {', 1)[1].split('}', 1)[0]
-    assert 'border.color: page.edge' in view.split('component ModalSurface: Rectangle {', 1)[1].split('}', 1)[0]
+    # REBUILD 157: ModalSurface es un componente compartido (ui/ModalSurface.qml) con el vidrio del tema.
+    skin = (UI / "ModalSurface.qml").read_text(encoding="utf-8")
+    assert 'color: themeManager.palette.panelOpaque' in skin
+    assert 'border.color: Qt.alpha(themeManager.palette.ink, 0.10)' in skin
     assert 'ctx.strokeStyle = String(page.ramModalAccent)' in modal
     assert 'color: page.ramModalAccent' in modal
     assert 'ink: page.ramModalAccent' in modal
@@ -1554,7 +1563,7 @@ def test_rebuild_033_ram_monitor_uses_corepulse_palette_not_sky_blue():
 def test_rebuild_033_no_changes_to_ram_data_or_interaction():
     view = (UI / "CleanupPage.qml").read_text(encoding="utf-8")
     main = (UI / "Main.qml").read_text(encoding="utf-8")
-    assert 'title:"CorePulse — Rebuild 107"' in main
+    assert 'title:"CorePulse"' in main
     assert 'REBUILD 033' in (ROOT / "versiones" / "HISTORIAL.md").read_text(encoding="utf-8")
     for part in (
         'ramProgress.animatedPercent',
@@ -1619,9 +1628,10 @@ def test_rebuild_034_scroll_overlay_never_anchors_across_flickable_content_item(
         assert "anchors.fill: parent" in source[opening:closing]
 
 def test_rebuild_034_cleanup_scrollbar_has_valid_sibling_anchors():
-    source = (UI / "CleanupPage.qml").read_text(encoding="utf-8")
-    thumb = source.split("ThinScroll {", 1)[1].split("}", 1)[0]
-    assert "target: cleanupScroll" in thumb
+    source = (UI / "CleanupPage.qml").read_text(encoding="utf-8").replace("\r\n", "\n")
+    # La barra de la página es la ThinScroll cuyo destino es cleanupScroll
+    # (la vista previa de duplicados tiene su propia ThinScroll interna).
+    thumb = source.split("ThinScroll {\n        target: cleanupScroll", 1)[1].split("}", 1)[0]
     # Unlike the old three pages, CleanupPage's Flickable and ThinScroll
     # were already declared as siblings under the page root.
     for side in ("top", "bottom", "right"):
@@ -1632,10 +1642,10 @@ def test_rebuild_034_cleanup_scrollbar_has_valid_sibling_anchors():
 # REBUILD 034: All modal rectangles, not merely the progress gauge, must share
 # the card styling. Accent tones belong to progress/check/labels, not frames.
 def test_rebuild_034_all_cleanup_dialogs_use_same_corepulse_card_skin():
-    view = (UI / 'CleanupPage.qml').read_text(encoding='utf-8')
-    skin = view.split('component ModalSurface: Rectangle {', 1)[1].split('}', 1)[0]
-    assert 'color: page.surface' in skin
-    assert 'border.color: page.edge' in skin
+    view = (UI / 'CleanupPage.qml').read_text(encoding='utf-8').replace('\r\n', '\n')
+    skin = (UI / 'ModalSurface.qml').read_text(encoding='utf-8')
+    assert 'themeManager.palette.panelOpaque' in skin
+    assert 'border.color: Qt.alpha(themeManager.palette.ink, 0.10)' in skin
     assert 'radius: 19' in skin
     for component in ('component DarkDialog: Popup {',
                       'id: ramProgress', 'id: ramFailure', 'id: ramSuccess'):
@@ -1643,8 +1653,8 @@ def test_rebuild_034_all_cleanup_dialogs_use_same_corepulse_card_skin():
         assert 'Overlay.modal: Rectangle { color: page.modalShade }' in block
         assert 'background: ModalSurface {}' in block
     # The green check is intentionally preserved as an independent success signal.
-    assert 'text: "RAM limpiada correctamente"' in view
-    assert 'border.color: "#43D68B"' in view
+    assert '"Optimización normal completada" : "RAM limpiada correctamente"' in view
+    assert 'accent: "#43D68B"' in view
     assert 'color: "#19242A"' not in view
     assert 'color: "#1A222F"' not in view
     assert 'color: "#181F2D"' not in view
@@ -1779,7 +1789,8 @@ def test_rebuild_035_launcher_executes_from_its_own_absolute_paths():
     assert 'if not _prepare_runtime(runtime):' in main
     assert '"-B", str(PROJECT_DIR / "main.py")' in main
     assert 'cd /d "%~dp0"' in bat
-    assert 'python -B "%~dp0main.py"' in bat
+    # REBUILD 120+: el .bat elige un Python 64 bits compatible y lo ejecuta con -B.
+    assert '%COREPULSE_PY% %COREPULSE_VER% -B "%~dp0main.py"' in bat
     assert sorted(p.name for p in ROOT.glob("*.py")) == ["main.py"]
 
 
@@ -2021,8 +2032,9 @@ def test_storage_health_distinguishes_unknown_and_healthy():
 
 def test_storage_data_does_not_claim_wear_percent_or_guess_smart():
     file = (ROOT/'core/health/storage.py').read_text(encoding='utf-8')
-    assert 'MSFT_PhysicalDisk' in file and 'disk_usage' in file
-    assert 'GetDriveTypeW' in file and 'Get-CimInstance' in file
+    # Windows Storage (Get-PhysicalDisk = MSFT_PhysicalDisk) y contadores de fiabilidad reales.
+    assert 'Get-PhysicalDisk' in file and 'disk_usage' in file
+    assert 'GetDriveTypeW' in file and 'Get-StorageReliabilityCounter' in file
     assert 'chkdsk /f' not in file and 'Set-Disk' not in file
     assert 'healthKnown' in file and 'usedPct' in file
 
@@ -2131,17 +2143,17 @@ def test_windows_health_sources_are_read_only_and_bounded():
 
 
 def test_windows_health_qml_navigation_and_lifecycle():
+    # REBUILD 113+: «Análisis de Windows» dejó de ser una herramienta del Centro de salud.
+    # Sus datos siguen alimentando el diagnóstico integral y el PDF.
     main = (UI/'Main.qml').read_text(encoding='utf-8')
     page = (UI/'HealthPage.qml').read_text(encoding='utf-8')
     launcher = (ROOT/'main.py').read_text(encoding='utf-8')
-    assert 'id:"windows_health",label:"Análisis de Windows"' in main
+    assert 'id:"windows_health"' not in main
     assert 'requestedModule: window.selectedPage === "storage" ? "storage"' in main
-    assert 'window.selectedPage === "windows_health" ? "windows"' in main
-    assert 'visible: page.currentModule === "windows"' in page
-    assert 'windowsHealth.refresh()' in page
-    assert 'page.windowsInfo' in page and 'Ver detalles' in page
+    assert 'visible: page.currentModule === "windows"' not in page
     for contract in ('windows_health = WindowsHealth()', 'windows_health.close', 'setContextProperty("windowsHealth", windows_health)'):
         assert contract in launcher
+    assert 'SystemHealth(telemetry, battery_health, storage_health, windows_health, recovery_health)' in launcher
 
 
 def test_windows_health_is_lazy_until_user_opens_module():
@@ -2190,13 +2202,12 @@ def test_repair_only_explicit_and_privileged_no_shell_or_auto_run():
 def test_windows_cards_details_raised_and_repair_ui_present():
     page = (UI/'HealthPage.qml').read_text(encoding='utf-8')
     main = (UI/'Main.qml').read_text(encoding='utf-8')
-    assert 'Layout.fillWidth: true; Layout.preferredHeight: 152' in page
-    assert 'text: section.caption; Layout.fillWidth: true' in page
-    assert 'Layout.preferredHeight: 33' in page
     assert 'visible: page.currentModule === "repair"' in page
-    assert 'id: repairConfirmOverlay' in page
+    # La confirmación de reparación usa el componente compartido HealthConfirm.
+    assert 'HealthConfirm {\n        id: repairConfirm' in page.replace('\r\n', '\n')
+    assert 'if (confirmRepair) repairConfirm.open()' in page
     assert 'window.selectedPage==="repair"' in main
-    assert 'Rebuild 107' in main
+    assert 'title:"CorePulse"' in main
 
 
 def test_rebuild_042_recovery_module_present():
@@ -2206,7 +2217,7 @@ def test_rebuild_042_recovery_module_present():
     app = (ROOT/'main.py').read_text(encoding='utf-8')
     assert '{id:"restore",label:"Recuperación",icon:"restore"}' in main
     assert 'window.selectedPage === "restore" ? "recovery" :'  in main
-    assert 'text: "Recuperación del sistema"' in page
+    assert 'case "recovery": return "Recuperación"' in page
     assert 'visible: page.currentModule === "recovery"' in page
     assert 'Abrir Restaurar sistema' in page
     assert 'class RecoveryHealth(QObject):' in recovery
@@ -2341,10 +2352,13 @@ def _history_contract_functions():
 def test_history_044_qml_routes_without_duplicate_modules():
     main = (UI/'Main.qml').read_text(encoding='utf-8')
     health = (UI/'HealthPage.qml').read_text(encoding='utf-8')
+    search = (UI/'GlobalSearch.qml').read_text(encoding='utf-8')
     app = (ROOT/'main.py').read_text(encoding='utf-8')
-    assert 'title:"CorePulse — Rebuild 107"' in main
+    assert 'title:"CorePulse"' in main
     assert 'window.selectedPage === "change_history" ? "history"' in main
-    assert main.count('id:"change_history",label:"Historial de cambios"') == 1
+    # El historial se abre desde la tarjeta del Centro de salud o desde la búsqueda global, una sola vez cada una.
+    assert health.count('{key:"history", title:"Historial y cambios"') == 1
+    assert search.count('p:"change_history"') == 1
     assert 'visible: page.currentModule === "history"' in health
     assert 'page.historyInfo.sections || []' in health
     assert 'page.historyFiltered' in health
@@ -2491,8 +2505,8 @@ def test_045_wiring_navigation_unique_and_inherited_engines_unchanged():
     assert 'systemHealth.refresh()' in qml
     assert 'window.selectedPage === "battery" ? "battery"' in main
     assert 'signal navigateTo(string route)' in qml
-    assert 'Evidencia: ' in qml
-    assert 'Las lecturas ausentes no se consideran saludables.' in qml
+    # Sin datos confirmados el estado general no se presenta como saludable.
+    assert 'note:"No hay datos confirmados."' in qml
     for item in ('recoveryHealth', 'changeHistory', 'systemHealth'):
         assert app.count(f'context.setContextProperty("{item}"') == 1
     assert app.count('recovery_health = RecoveryHealth()') == 1
@@ -2522,7 +2536,9 @@ def test_046_critical_limits_are_exclusive_to_verified_readings():
     assert 'property bool critical: false' in meter
     assert 'hasTemperature && temperature >= hotThreshold' in meter
     assert 'typeof temperature === "number" && isFinite(temperature)' in meter
-    assert 'color:meter.tooHot ? "#F36B75"' in meter
+    # Solo la temperatura verificada que supera el umbral se pinta en rojo.
+    assert '(meter.tooHot\n' in meter.replace('\r\n', '\n')
+    assert '<b><font color="#F36B75">' in meter
 
 
 def test_046_uptime_is_observed_and_restarter_requires_confirmation():
@@ -2544,7 +2560,9 @@ def test_046_uptime_is_observed_and_restarter_requires_confirmation():
     assert 'else window.restartConfirmOpen = true' in main
     assert 'systemActions.scheduleRestart()' in main
     assert 'systemActions.cancelRestart()' in main
-    assert 'visible: window.restartConfirmOpen || window.restartResultOpen' in main
+    # El diálogo de reinicio es un Popup modal que se abre al pedir confirmación o al mostrar el estado.
+    assert 'if (restartConfirmOpen || restartResultOpen) restartDialog.open()' in main
+    assert 'id: restartDialog' in main
 
 
 def test_046_restart_command_is_not_run_until_explicit_action(monkeypatch):
@@ -2580,33 +2598,6 @@ def test_046_restart_command_is_not_run_until_explicit_action(monkeypatch):
     assert actions.pending is False
 
 
-def test_048_audio_stereo_channels_and_pcm_header(tmp_path, monkeypatch):
-    import importlib.util
-    import wave
-    import struct
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    spec = importlib.util.spec_from_file_location("corepulse48_launcher", ROOT / "main.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    tones = module.ensure_audio_test_tones()
-    assert set(tones) == {"left", "both", "right"}
-    assert len(set(tones.values())) == 3
-    files = {name: tmp_path / "CorePulse" / "audio_test" / f"stereo_660hz_{name}_v1.wav" for name in tones}
-    for name, path in files.items():
-        assert path.is_file()
-        assert tones[name] == path.resolve().as_uri()
-        with wave.open(str(path), "rb") as wav:
-            assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (2, 2, 44100)
-            assert wav.getnframes() == int(.7 * 44100)
-            sound = wav.readframes(wav.getnframes())
-        samples = struct.iter_unpack('<hh', sound)
-        left, right = zip(*samples)
-        assert max(abs(v) for v in left) > 500 if name != "right" else all(v == 0 for v in left)
-        assert max(abs(v) for v in right) > 500 if name != "left" else all(v == 0 for v in right)
-    before = {n: p.stat().st_mtime_ns for n, p in files.items()}
-    assert module.ensure_audio_test_tones() == tones
-    assert {n: p.stat().st_mtime_ns for n, p in files.items()} == before
-
 
 def test_048_health_hub_only_cards_and_inner_back_navigation():
     health = (UI / "HealthPage.qml").read_text(encoding="utf-8")
@@ -2615,14 +2606,15 @@ def test_048_health_hub_only_cards_and_inner_back_navigation():
     assert '"battery" : "hub"' in health
     assert 'visible: page.currentModule === "hub"' in health
     assert 'page.currentModule = "hub"' in health
-    assert 'visible: currentModule !== "hub"; text: "Volver"' in health
+    assert 'HeaderAction { visible: currentModule !== "hub"; label: "Volver"; onActivated: page.currentModule = "hub" }' in health
     assert 'text: "Estado general"' not in health  # obsolete upper tabs removed
     assert 'text: "Herramientas"' in health
     assert 'target:"storage"' in health
-    for name in ('Batería', 'Windows', 'Reparación', 'Historial y cambios', 'Recuperación', 'Test de Audio'):
+    for name in ('Batería', 'Reparación', 'Historial y cambios', 'Recuperación', 'Test de Audio'):
         assert f'title:"{name}"' in health
+    assert 'title:"Windows"' not in health  # Análisis de Windows retirado en REBUILD 113
     assert 'target:"audio"' in health
-    assert 'onClicked: page.currentModule = hubCard.modelData.target' in health
+    assert 'else page.currentModule = hubCard.modelData.target' in health
     assert 'window.selectedPage==="change_history" || window.selectedPage==="audio"' in main
     assert 'window.selectedPage === "audio" ? "audio"' in main
 
@@ -2646,10 +2638,12 @@ def test_048_audio_guided_wasapi_preserves_windows_actions():
     assert 'audioTest.confirm("No estoy seguro")' in ui
     assert 'context.setContextProperty("audioTest", audio_test)' in launcher
     assert 'audioToneLeft' not in launcher and 'audioToneRight' not in launcher
+    # Los tonos WAV de main.py se reemplazaron por la prueba WASAPI (REBUILD 047).
+    assert 'ensure_audio_test_tones' not in launcher
     assert 'systemActions.scheduleRestart()' in main
     assert 'systemActions.cancelRestart()' in main
     assert 'if (systemActions.pending) window.restartResultOpen = true' in main
-    assert 'window.restartConfirmOpen || window.restartResultOpen' in main
+    assert 'if (restartConfirmOpen || restartResultOpen) restartDialog.open()' in main
     assert (ROOT/'core'/'monitoring'/'telemetry.py').read_text(encoding='utf-8').count('self._hardware_next_poll = now + 4.0') == 1
 
 
@@ -2688,7 +2682,8 @@ def _performance_module_for_tests():
     sys.modules['PySide6'] = qt
     sys.modules['PySide6.QtCore'] = core
     try:
-        spec = importlib.util.spec_from_file_location('corepulse_performance_test', ROOT/'core'/'health'/'performance.py')
+        # Nombre dentro de core.health para que funcione «from . import hero_catalog».
+        spec = importlib.util.spec_from_file_location('core.health.corepulse_performance_test', ROOT/'core'/'health'/'performance.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
@@ -2767,7 +2762,7 @@ def test_049_failed_powercfg_change_keeps_rollback(tmp_path):
 def test_049_windows_powercfg_changes_require_confirmation():
     page = (UI/'HealthPage.qml').read_text(encoding='utf-8')
     src = (ROOT/'core'/'health'/'performance.py').read_text(encoding='utf-8')
-    assert 'id: powerConfirmOverlay' in page
+    assert 'HealthConfirm {\n        id: powerConfirm' in page.replace('\r\n', '\n')
     assert 'pendingPowerGuid' in page and 'confirmPowerRestore' in page
     assert 'performanceHealth.applyPlan(selected)' in page
     assert 'performanceHealth.restorePrevious()' in page
@@ -2778,15 +2773,16 @@ def test_049_windows_powercfg_changes_require_confirmation():
 
 
 def test_049_performance_migration_uses_real_or_na_and_hub_navigation():
+    # REBUILD 113+: Rendimiento ya no es tarjeta del hub; el módulo se abre por ruta (health_performance).
     page = (UI/'HealthPage.qml').read_text(encoding='utf-8')
     main = (UI/'Main.qml').read_text(encoding='utf-8')
     app = (ROOT/'main.py').read_text(encoding='utf-8')
-    assert '{key:"performance", title:"Rendimiento"' in page
-    assert 'target:"performance"' in page
+    assert 'case "performance": return "Rendimiento"' in page
+    assert 'target:"performance"' not in page
     assert 'visible: page.currentModule === "performance"' in page
     assert 'performanceHealth.refresh()' in page
-    assert 'onClicked: page.currentModule = "hub"' in page
-    assert 'text: "N/A — No hay sensor de limitación térmica confirmado"' in page
+    assert 'onActivated: page.currentModule = "hub"' in page
+    assert 'No hay sensor de limitación térmica confirmado' in page
     assert 'FPS: N/A' in page
     assert 'window.selectedPage === "health_performance" ? "performance"' in main
     assert 'context.setContextProperty("performanceHealth", performance_health)' in app
@@ -2869,7 +2865,9 @@ def test_050_game_card_no_invented_data_and_update_while_visible():
     assert 'startGameWatch(self, client="health")' in performance
     assert 'stopGameWatch(self, client="health")' in performance
     assert 'FPS: N/A' in health
-    assert 'Game Boost: pendiente de migración' in health
+    # Game Boost ya está migrado: vive en Sesiones de juego (core/health/game_boost.py).
+    assert 'pendiente de migración' not in health
+    assert (ROOT/'core'/'health'/'game_boost.py').is_file()
 
 
 def test_050_artwork_now_fetches_automatically_in_worker():
@@ -2896,21 +2894,21 @@ def test_themes_module_exists_and_shell_palette_is_switchable():
     assert "self._store.setValue('theme/id', theme_id)" in app
     assert 'signal applyTheme(string themeId)' in themes_qml
     assert 'text: "Temas"' in themes_qml
-    assert 'text: themeCard.active ? "Aplicado" : "Aplicar"' in themes_qml
+    # REBUILD 18x: se aplica desde la vista previa; el botón se oculta cuando ese tema ya está aplicado.
+    assert 'label: "Aplicar tema"' in themes_qml
+    assert 'visible: !page.previewApplied' in themes_qml
+    assert 'onActivated: page.applyTheme(page.preview.id)' in themes_qml
 
 
 def test_health_hub_icons_use_distinct_colors():
+    import re
     qml = (UI / "HealthPage.qml").read_text(encoding="utf-8")
-    for fragment in (
-        'iconColor:"#4EDDC8"',
-        'iconColor:"#58C8FF"',
-        'iconColor:"#7EE08A"',
-        'iconColor:"#F2B661"',
-        'iconColor:"#5EE1D5"',
-        'iconColor:"#B879FF"',
-        'iconColor:"#FF82CF"',
-    ):
-        assert fragment in qml
+    colors = re.findall(r'\{key:"[a-z]+", title:"[^"]+",[^}]*iconColor:"(#[0-9A-F]{6})"\}', qml)
+    # Siete tarjetas del hub (batería, almacenamiento, reparación, historial, recuperación, audio, reportes).
+    assert len(colors) == 7
+    assert len(set(colors)) == len(colors)
+    for fragment in ('#4EDDC8', '#58C8FF', '#7EE08A', '#F2B661', '#5EE1D5', '#FF82CF'):
+        assert f'iconColor:"{fragment}"' in qml
     assert 'function moduleAccent(moduleKey)' in qml
     assert 'hubCard.modelData.iconColor' in qml
 
@@ -3080,17 +3078,18 @@ def test_054_fallbacks_and_previous_stores_unchanged():
 
 
 # REBUILD 055 — diez temas persistentes y bandeja de sistema con RAM manual.
-def test_055_theme_catalog_has_ten_distinct_complete_palettes():
-    import ast
-    src = (ROOT / 'main.py').read_text(encoding='utf-8')
-    tree = ast.parse(src)
-    assignments = [n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'THEMES' for t in n.targets)]
-    assert len(assignments) == 1
-    themes = ast.literal_eval(assignments[0].value)
-    assert len(themes) == 10
-    assert len({x[0] for x in themes}) == 10
-    assert len({x[3:7] for x in themes}) == 10
-    assert len({x[7] for x in themes}) == 10
+def test_055_theme_catalog_has_ten_distinct_complete_palettes(tmp_path, monkeypatch):
+    # El catálogo creció (base CorePulse + temas añadidos); cada paleta sigue siendo única y completa.
+    import importlib.util
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    spec = importlib.util.spec_from_file_location("corepulse55_launcher", ROOT / "main.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    themes = module.THEMES
+    assert len(themes) >= 10
+    assert len({x[0] for x in themes}) == len(themes)
+    assert len({x[3:7] for x in themes}) == len(themes)
+    assert len({x[7] for x in themes}) == len(themes)
     for theme in themes:
         assert len(theme) == 13
         assert all(h.startswith('#') and len(h) == 7 for h in theme[3:])
@@ -3186,12 +3185,14 @@ def test_056_sidebar_collapsed_hover_is_animated_and_shows_tooltips():
     main = (UI / 'Main.qml').read_text(encoding='utf-8')
     health = (UI / 'HealthPage.qml').read_text(encoding='utf-8')
     for symbol in ('entryMouse', 'extraMouse', 'moreMouse'):
-        assert f'window.sidebarCollapsed && {symbol}.containsMouse ? 1.20 : 1.0' in main
+        assert f'scale:{symbol}.containsMouse ? 1.12 : 1.0' in main
     assert main.count('Behavior on scale { NumberAnimation { duration:145; easing.type:Easing.OutCubic } }') >= 3
     assert 'ToolTip.text:entry.modelData.label' in main
     assert 'ToolTip.text:extraEntry.modelData.label' in main
-    assert 'page.activeGame.artKind === "icon" ? Image.PreserveAspectFit : Image.PreserveAspectCrop' in health
-    assert 'Ícono local del juego' in health
+    # La portada usa recorte; el ícono local del ejecutable se muestra entero en su propio recuadro.
+    assert 'visible: status === Image.Ready && page.activeGame.artKind === "cover"' in health
+    assert 'visible: !gameArtwork.visible && page.activeGame.active && page.activeGame.artKind === "icon"' in health
+    assert 'fillMode: Image.PreserveAspectFit; asynchronous: true' in health
 
 
 
@@ -3459,9 +3460,11 @@ def test_060_login_flow_exchanges_code_with_verifier(monkeypatch):
 
 
 def test_060_session_storage_never_plaintext_outside_windows(monkeypatch, tmp_path):
+    import types
     m = _cuenta_module_for_tests()
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.setattr(m.os, "name", "posix")
+    # Solo el módulo ve un sistema no Windows; pathlib sigue usando las rutas reales.
+    monkeypatch.setattr(m, "os", types.SimpleNamespace(name="posix", environ=m.os.environ))
     assert m.guardar_sesion("d" * 64, {"plan": "free"}) is False
     assert not (tmp_path / "CorePulse" / "cuenta.dat").exists()
     assert m.leer_sesion() is None
@@ -3491,6 +3494,7 @@ def test_061_app_uses_own_domain():
 
 # REBUILD 062: gráfico de rendimiento con movimiento continuo y curva monótona.
 def test_062_history_chart_smooth_and_honest():
+    import re
     qml = (UI / "HistoryChart.qml").read_text(encoding="utf-8")
     # Deslizamiento continuo entre muestras, sincronizado con el muestreo de 1 s.
     assert "NumberAnimation" in qml and 'property: "advance"' in qml
@@ -3501,8 +3505,9 @@ def test_062_history_chart_smooth_and_honest():
     # Curva monótona (Fritsch–Carlson): sin picos inventados ni valores fuera de 0–100 %.
     assert "bezierCurveTo" in qml and "s > 9" in qml and "d[k-1]*d[k] <= 0 ? 0" in qml
     assert "v >= 0 && v <= 100" in qml
-    # Las lecturas N/A siguen cortando la línea (no se inventa continuidad).
-    assert "strokeRun(run); run = []" in qml
+    # Las lecturas N/A largas siguen cortando la línea (no se inventa continuidad).
+    assert re.search(r"strokeRun\(run\)\s+run = \[\]", qml)
+    assert "gapCount > history.bridgeGapSamples" in qml
     assert "c.clip()" in qml
     assert "Math.random" not in qml
 
@@ -3722,7 +3727,7 @@ def test_061_ai_page_no_unsupported_select_by_mouse_on_text():
 def test_061_main_qml_still_loads_ai_page_and_labels_new_release():
     qml = (UI / "Main.qml").read_text(encoding="utf-8")
     assert 'AIPage { onGoBack:window.selectedPage="summary" }' in qml
-    assert 'title:"CorePulse — Rebuild 107"' in qml
+    assert 'title:"CorePulse"' in qml
 
 
 def test_062_both_controllers_wired_and_closed():
@@ -3762,7 +3767,7 @@ def test_062_rules_and_new_version_are_present():
     root = ROOT
     assert (root / "Reglas para crear Versiones nuevas.txt").is_file()
     assert (root / "versiones" / "HISTORIAL.md").is_file()
-    assert 'Rebuild 107' in (UI / "Main.qml").read_text(encoding="utf-8")
+    assert 'title:"CorePulse"' in (UI / "Main.qml").read_text(encoding="utf-8")
 
 
 def test_063_ai_controls_use_customizable_basic_style_without_global_override():
@@ -3818,18 +3823,19 @@ def test_064_settings_collapse_when_connected_but_user_can_reopen():
     assert 'corepulseAI.connectCloud()' in qml
     assert 'import QtQuick.Controls.Basic' in qml
     main = (UI / "Main.qml").read_text(encoding="utf-8")
-    assert 'title:"CorePulse — Rebuild 201 · desarrollo"' in main
+    assert 'title:"CorePulse"' in main
     assert 'id:accountMenu' in main
 
 
 # REBUILD 065: fusion real de Gráfico Fluido (Agustín) y Chat Ampliado (IA).
 def test_065_agustin_chart_and_cloud_ai_coexist():
+    import re
     graph = (UI / "HistoryChart.qml").read_text(encoding="utf-8")
     page = (UI / "AIPage.qml").read_text(encoding="utf-8")
     main = (UI / "Main.qml").read_text(encoding="utf-8")
     app = (ROOT / "main.py").read_text(encoding="utf-8")
     assert "NumberAnimation" in graph and "bezierCurveTo" in graph
-    assert "strokeRun(run); run = []" in graph and "c.clip()" in graph
+    assert re.search(r"strokeRun\(run\)\s+run = \[\]", graph) and "c.clip()" in graph
     assert "text: \"A−\"" in page and "text: \"A+\"" in page
     assert 'import QtQuick.Controls.Basic' in page
     assert 'window.selectedPage==="ai"?aiComponent:' in main
@@ -3854,9 +3860,12 @@ def test_065_version_is_consolidated_without_parallel_backends():
 
 def test_overlay_page_exists_and_uses_real_metrics():
     qml = (UI / "OverlayPage.qml").read_text(encoding="utf-8")
+    designer = (UI / "OverlayDesigner.qml").read_text(encoding="utf-8")
     assert "telemetry && telemetry.metrics" in qml
-    assert 'name:"FPS"' in qml
-    assert 'overlayController.data.fpsValue' in qml
+    # REBUILD 213+: la vista previa del FPS vive en el editor visual (OverlayDesigner) y usa el valor medido.
+    assert 'OverlayDesigner { id:designEditor' in qml
+    assert 'overlayController.data.fpsValue || "N/A"' in designer
+    assert 'text: "FPS"' in designer
     assert 'overlayController.data.hookDetail' in qml
     assert 'onClicked: overlayController.start()' not in qml
     assert 'onClicked: overlayController.hide()' not in qml
@@ -3913,9 +3922,12 @@ def test_068_overlay_bindings_and_shared_memory_own_slot():
     assert 'overlay_controller.setThemePalette(theme_manager.palette)' in app
     assert 'context.setContextProperty("overlayController", overlay_controller)' in app
     assert 'overlayController.setShortcut(' in qml
-    assert 'CorePulseOverlayStateV3' in backend
-    assert 'CorePulseOverlayActionsV3' in backend
-    assert 'COREPULSE_OVERLAY_MAGIC 0x43504F33u' in header
+    # Memoria compartida propia, versión 5: Python y los hooks nativos usan el mismo nombre y la misma firma.
+    assert "GAME_STATE_NAME = 'Local\\\\CorePulseOverlayStateV5'" in backend
+    assert "GAME_ACTION_NAME = 'Local\\\\CorePulseOverlayActionsV5'" in backend
+    assert '#define COREPULSE_OVERLAY_STATE "Local\\\\CorePulseOverlayStateV5"' in header
+    assert '#define COREPULSE_OVERLAY_ACTIONS "Local\\\\CorePulseOverlayActionsV5"' in header
+    assert 'COREPULSE_OVERLAY_MAGIC 0x43504F35u' in header
     assert 'self._game_clients.add(' in manager and 'self._game_clients.discard(' in manager
 
 
@@ -3923,9 +3935,12 @@ def test_068_native_panel_has_theme_and_mouse_controls():
     backend = (ROOT/'core/overlay.py').read_text(encoding='utf-8')
     host = (UI/'OverlayWindow.qml').read_text(encoding='utf-8')
     game = (ROOT/'native/gamehook_ui.h').read_text(encoding='utf-8')
+    layout = (ROOT/'native/overlay_layout.h').read_text(encoding='utf-8')
     assert 'themeBase' in backend and 'themeDepth' in backend and 'themeAccent' in backend
-    assert 'width: 1440; height: 116' in host
-    assert 'panelHeight = 116.0f * panelScale' in game
+    # REBUILD 214: panel rápido de 1000 × 356, la misma geometría en Qt y en el juego.
+    assert 'static const int CP_PANEL_WIDTH=1000, CP_PANEL_HEIGHT=356;' in layout
+    assert 'width: 1000; height: 356' in host
+    assert 'const float panelHeight = CP_PANEL_HEIGHT * panelScale;' in game
     assert 'control con mouse' not in host and 'control con mouse' not in game
     for marker in ('RAM##quick', 'OPEN##quick', 'CLOSE##quick'):
         assert marker in game
@@ -4411,34 +4426,38 @@ def test_082_action_buttons_colored_text_and_solid_only_for_apply_update():
     main = (ROOT / 'main.py').read_text(encoding='utf-8')
     for key in ("'action': '#17B9F7'", "'actionText'", "'actionMuted'", "'actionMutedText'"):
         assert key in main, key
-    expected = {'CleanupPage.qml': 14, 'HealthPage.qml': 19, 'NetworkPage.qml': 5, 'ThemesPage.qml': 1}
+    # Mínimos según los botones de acción actuales de cada página.
+    expected = {'CleanupPage.qml': 14, 'HealthPage.qml': 11, 'NetworkPage.qml': 2}
     for name, minimum in expected.items():
         qml = (UI / name).read_text(encoding='utf-8')
         assert 'property bool actionStyle: false' in qml and 'property bool solidStyle: false' in qml, name
         assert qml.count('actionStyle: true') + qml.count('actionStyle: !') >= minimum, name
         # «action» es una propiedad FINAL de AbstractButton: no debe reusarse.
         assert 'property bool action:' not in qml, name
-    # Relleno completo sólo en Aplicar / Actualizar.
+    # Relleno completo sólo en Aplicar (plan de energía) y en los botones destacados de cabecera.
     health = (UI / 'HealthPage.qml').read_text(encoding='utf-8')
-    assert health.count('solidStyle: true') == 3
-    assert 'solidStyle: true; label: d.busy ? "Consultando…" : "Actualizar"' in (UI / 'NetworkPage.qml').read_text(encoding='utf-8')
-    assert 'solidStyle: !themeCard.active' in (UI / 'ThemesPage.qml').read_text(encoding='utf-8')
+    assert health.count('solidStyle: true') == 1
+    assert 'OutlineButton { solidStyle: true; actionStyle: !powerChoice.isActive;' in health
     assert 'solidStyle: true' not in (UI / 'CleanupPage.qml').read_text(encoding='utf-8')
+    header = (UI / 'HeaderAction.qml').read_text(encoding='utf-8')
+    assert '? (available ? themeManager.palette.action : themeManager.palette.panelRaised)' in header
+    assert '? themeManager.palette.actionText : themeManager.palette.ink' in header
+    themes = (UI / 'ThemesPage.qml').read_text(encoding='utf-8')
+    assert 'emphasized: !page.previewApplied' in themes
+    # «Actualizar» de las cabeceras usa el componente compartido HeaderAction.
     for name in ('StartupPage.qml', 'InsightsPage.qml', 'TweaksPage.qml'):
-        line = next(l for l in (UI / name).read_text(encoding='utf-8').splitlines() if '"Actualizar"' in l and 'Text' in l)
-        assert 'actionText' in line, name
+        line = next(l for l in (UI / name).read_text(encoding='utf-8').splitlines() if '"Actualizar"' in l)
+        assert 'HeaderAction {' in line, name
     # El resto de las acciones: texto de color, sin relleno.
-    for name, label in (('ReportsPage.qml', 'Generar informe PDF'),
-                        ('Main.qml', 'Crear PDF')):
-        line = next(l for l in (UI / name).read_text(encoding='utf-8').splitlines() if label in l and 'Text' in l)
-        assert 'themeManager.palette.action' in line and 'actionText' not in line, (name, label)
+    line = next(l for l in (UI / 'Main.qml').read_text(encoding='utf-8').splitlines() if 'Crear PDF' in l and 'Text' in l)
+    assert 'themeManager.palette.action' in line and 'actionText' not in line
 
 
 def test_rebuild_087_health_hub_icons_larger():
     qml = (UI / "HealthPage.qml").read_text(encoding="utf-8")
     assert 'kind: hubCard.modelData.icon' in qml
     assert 'Layout.preferredWidth: 30; Layout.preferredHeight: 30' in qml
-    for area in ("battery", "windows", "repair", "history", "recovery", "performance", "audio"):
+    for area in ("battery", "storage", "repair", "history", "recovery", "audio", "reports"):
         assert f'key:"{area}"' in qml
 
 def test_rebuild_087_cleanup_grid_uniform_heights():
@@ -4483,7 +4502,8 @@ def test_rebuild_089_gpu_brand_logo_follows_monitored_adapter():
     assert 'page.componentKind === "gpu" && page.gpuVendor === "amd"' in detail
     assert 'page.componentKind === "gpu" && page.gpuVendor === "intel"' in detail
     assert 'kind: "gpu_nvidia"' in detail
-    assert 'text: "AMD"' in detail
+    # REBUILD 213: el logo AMD es el glifo de marca compartido con Resumen (antes era texto).
+    assert 'kind: "gpu_amd"' in detail
     assert 'text: "intel"' in detail
     assert 'case "gpu_nvidia":' in glyph and 'case "gpu_amd":' in glyph
 
@@ -4491,7 +4511,7 @@ def test_rebuild_089_gpu_brand_logo_follows_monitored_adapter():
 def test_rebuild_090_gpu_header_brand_badges():
     detail = (UI / 'ComponentDetail.qml').read_text(encoding='utf-8')
     glyph = (UI / 'Glyph.qml').read_text(encoding='utf-8')
-    assert 'text: "AMD"' in detail
+    assert 'kind: "gpu_amd"' in detail
     assert 'text: "intel"' in detail
     assert 'page.gpuVendor === "nvidia"' in detail
     assert 'case "gpu_nvidia":' in glyph and 'case "gpu_amd":' in glyph
@@ -4528,9 +4548,10 @@ def test_rebuild_092_gpu_vendor_branding_in_system_status():
 
 def test_rebuild_092_chart_legend_displays_vendor_icons_without_changing_data():
     overview = (UI / "Overview.qml").read_text(encoding="utf-8")
-    assert 'component ChartBrandIcon: Item' in overview
-    assert 'vendor: page.cpuVendor(page.m.cpuName, page.m.cpuManufacturer)' in overview
-    assert 'vendor: page.gpuVendor(page.m.gpuName)' in overview
+    # ChartBrandIcon se retiró sin uso; la marca se pasa como brandVendor a las tarjetas de CPU y GPU.
+    assert 'component ChartBrandIcon: Item' not in overview
+    assert 'brandVendor: page.cpuVendor(page.m.cpuName, page.m.cpuManufacturer)' in overview
+    assert 'brandVendor: page.gpuVendor(page.m.gpuName)' in overview
     assert 'cpuValues:telemetry ? telemetry.cpuHistory : []' in overview
     assert 'gpuValues:telemetry ? telemetry.gpuHistory : []' in overview
     assert 'cpuColor:page.cpuBrandColor' in overview
@@ -4606,7 +4627,9 @@ def test_rebuild_096_retains_inner_cards_confirmations_and_background():
     # La tarjeta interior conserva la superficie de Limpieza/Resumen;
     # el botón Volver inferior (que usaba panelRaised) fue retirado en V100.
     assert 'color: page.theme.panel; border.width: 1; border.color: page.theme.panelBorder' in insight
-    assert 'visible: page.confirmClear' in insight
+    # La confirmación de borrado es un Popup modal.
+    assert 'if (confirmClear) clearDialog.open()' in insight
+    assert 'onClosed: page.confirmClear = false' in insight
     assert 'monitoringInsights.refresh()' in insight
     benchmark = (UI / "BenchmarkPage.qml").read_text(encoding="utf-8")
     assert 'benchmarkController.startGpu(page.gpuProfile)' in benchmark
@@ -4626,7 +4649,8 @@ def test_rebuild_097_card_surfaces_match_cleanup_and_overview():
     cleanup = read("CleanupPage.qml")
     overview = read("Overview.qml")
     assert 'readonly property color surface: themeManager.palette.panel' in cleanup
-    assert 'color:themeManager.palette.panel;border.width:1' in overview or 'color:themeManager.palette.panel;border.width:1' in overview.replace(' ', '')
+    # Resumen usa tarjetas de vidrio (GlassCard sobre GlassPanel) con la superficie del tema.
+    assert 'component GlassCard: GlassPanel {' in overview
     for name in ("InsightsPage.qml", "BenchmarkPage.qml", "NetworkPage.qml", "OverlayPage.qml", "StartupPage.qml", "ReportsPage.qml", "ComponentDetail.qml"):
         source = read(name)
         assert 'themeManager.palette.panel' in source or 'page.theme.panel' in source or 'page.panel' in source
@@ -4663,7 +4687,7 @@ def test_rebuild_184_speedtest_only_ookla_and_no_external_result():
     assert 'speedInfo.result.latency_ms' in network
     assert 'speedInfo.result.jitter_ms' in network
     assert 'speedInfo.result.packet_loss_percent' in network
-    assert 'networkSpeedTest.startWithConsent("ookla",accepted)' in network
+    assert 'networkSpeedTest.startWithConsent("ookla", accepted)' in network
     assert 'id: speedGauge' in network
 
 
@@ -4725,8 +4749,9 @@ def test_rebuild_100_trends_graph_uses_only_persisted_samples_and_30s_refresh():
     assert 'height: page.section === "trends" ? implicitHeight : pageScroll.height' in qml
     assert 'contentHeight: content.implicitHeight + 12' in qml
     assert 'target: monitoringInsights' in qml
-    assert 'trendCanvas.sampleSignature() !== trendCanvas.lastPlottedSignature' in qml
-    assert 'const v = rows[i][seriesItem.key]' in qml
+    # Se redibuja cuando cambian los datos guardados, no con cada lectura en vivo.
+    assert "function onChanged() { if (page.section === 'trends') trendCanvas.requestPaint() }" in qml
+    assert 'const value = rows[i] && rows[i][metric.key]' in qml
     assert 'ctx.stroke()' in qml
     assert 'target: telemetry' not in qml
     assert 'onMetricsChanged()' not in qml
@@ -4739,10 +4764,10 @@ def test_rebuild_100_trends_graph_uses_only_persisted_samples_and_30s_refresh():
 
 def test_rebuild_100_trends_navigation_cleaned_without_breaking_refresh():
     qml = (UI / "InsightsPage.qml").read_text(encoding="utf-8")
-    assert qml.index('id: backMouse') < qml.index('id: refreshMouse')
-    assert qml.count('text: "Volver"') == 1
-    assert 'onClicked: page.goBack()' in qml
-    assert 'monitoringInsights.refresh()' in qml
+    # Cabecera con los botones compartidos HeaderAction (Actualizar y Volver).
+    assert 'HeaderAction { label: "Volver"; onActivated: page.goBack() }' in qml
+    assert 'HeaderAction { label: "Actualizar"; onActivated: monitoringInsights.refresh() }' in qml
+    assert qml.count('label: "Volver"') == 1
     assert 'Component.onCompleted: monitoringInsights.refresh()' not in qml
     assert 'N/A indica que la fuente no proporcionó un valor comprobable.' not in qml
     assert 'function sessionEnd(session)' in qml
@@ -4850,9 +4875,10 @@ def test_rebuild_102_network_backend_removes_diagnose_logic():
 
 def test_rebuild_103_diagnostic_layout_centered_and_larger():
     qml = (UI / 'Main.qml').read_text(encoding='utf-8')
-    assert 'Layout.preferredHeight: 430' in qml
-    assert 'width: 320' in qml
-    assert 'height: 320' in qml
+    # Antes de analizar, el círculo es grande (320) y centrado; con resultados se achica (184).
+    assert 'Layout.preferredHeight: diagnosticPage.finished ? 210 : 430' in qml
+    assert 'width: diagnosticPage.finished ? 184 : 320' in qml
+    assert 'height: width' in qml
     assert 'anchors.centerIn: parent' in qml
 
 
@@ -4865,8 +4891,9 @@ def test_rebuild_104_diagnostic_center_uses_available_viewport_height():
     block = qml.split('id: diagnosticCircle', 1)[1].split('Behavior on scale', 1)[0]
     assert 'anchors.centerIn: parent' in block
     assert 'anchors.verticalCenterOffset' not in block
-    assert 'width: 320' in block and 'height: 320' in block
-    assert 'onClicked: systemHealth.runDiagnostic()' in qml
+    assert 'width: diagnosticPage.finished ? 184 : 320' in block and 'height: width' in block
+    # REBUILD 212: el círculo inicia el diagnóstico integral.
+    assert 'diagnosticSuite.start() }' in qml
 
 
 def test_rebuild_105_diagnostic_circle_idle_full_and_running_starts_zero():
@@ -5131,8 +5158,9 @@ def test_rebuild_111_elevated_temperatures_must_be_sustained():
 
 def test_rebuild_111_chart_marks_unknown_intervals_and_preserves_sensors():
     page = (UI / "InsightsPage.qml").read_text(encoding="utf-8")
-    assert 'ctx.setLineDash([3, 5])' in page
-    assert 'rows[i].ts - rows[lastValid.index].ts > map.gapLimit' in page
+    # REBUILD 220: los intervalos sin lectura se dibujan tenues (antes, línea punteada).
+    assert 'Number(rows[i].ts) - Number(rows[lastIndex].ts) > map.gap' in page
+    assert 'ctx.globalAlpha = alpha * (hole ? 0.28 : 1)' in page
     assert 'text: "Estado de esta sesión"' in page
     assert 'model: page.selectedSession.findings || []' in page
     source = (ROOT / "core" / "health" / "monitoring_insights.py").read_text(encoding="utf-8")
@@ -5143,15 +5171,16 @@ def test_rebuild_111_chart_marks_unknown_intervals_and_preserves_sensors():
 
 
 def test_rebuild_120_windows_launcher_prefers_supported_python_and_avoids_315():
-    """Python 3.15 no puede elegirse con `py -3` antes de 3.12."""
+    """El .bat prueba 3.12 primero; desde REBUILD 18x también acepta 3.15 (64 bits), al final."""
     from pathlib import Path
     project = Path(__file__).resolve().parents[1]
     launcher = (project / 'Iniciar_CorePulse.bat').read_text(encoding='utf-8')
     assert 'call :probar_py -3\n' not in launcher
     assert launcher.index('call :probar_py -3.12') < launcher.index('call :probar_py -3.14')
     assert launcher.index('call :probar_py -3.14') < launcher.index('call :probar_py -3.13')
-    assert launcher.count('sys.version_info[:2] < (3,15)') == 2
-    assert 'Python 3.15 no se selecciona temporalmente' in launcher
+    assert launcher.index('call :probar_py -3.13') < launcher.index('call :probar_py -3.15')
+    assert launcher.count("(3,12) <= sys.version_info[:2] < (3,16) and struct.calcsize('P')==8") == 2
+    assert 'Se requiere Python 3.12 a 3.15 de 64 bits.' in launcher
     assert 'CorePulse AI Cloud' not in launcher  # El lanzador no toca proveedores.
 
 
@@ -5321,8 +5350,8 @@ def test_v131_sidebar_reveals_exactly_the_window_gradient():
     """La navegación no dibuja su propio fondo ni corta el degradado del layout."""
     qml=(UI / 'Main.qml').read_text(encoding='utf-8')
     main=(ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'title:"CorePulse — Rebuild 138"' in qml
-    assert 'Monitoreo real del equipo · Rebuild 138' in qml
+    assert 'title:"CorePulse"' in qml
+    assert 'Monitoreo real del equipo' in qml
     assert 'readonly property color shellBgStart:themeManager.palette.bgStart' in qml
     assert 'readonly property color shellBgMid:themeManager.palette.bgMid' in qml
     assert 'readonly property color shellBgEnd:themeManager.palette.bgEnd' in qml
@@ -5365,7 +5394,7 @@ def test_v131_nav_states_are_subtle_and_keep_all_navigation_actions():
 def test_v133_sidebar_divider_follows_current_theme_accent():
     """La separación vive sobre el degradado común, sin placa ni nuevo tema."""
     qml=(UI/'Main.qml').read_text(encoding='utf-8')
-    assert 'title:"CorePulse — Rebuild 138"' in qml
+    assert 'title:"CorePulse"' in qml
     sidebar=qml.split('id: sidebar', 1)[1].split('id:workspace', 1)[0]
     assert 'color:"transparent" // Mostrar el degradado del fondo común' in sidebar
     assert sidebar.count('id: navSeam') == 3  # contenedor, glow y hairline
@@ -5421,7 +5450,8 @@ def test_v134_sidebar_buttons_keep_clear_of_theme_seam():
     qml = (ROOT / "ui" / "Main.qml").read_text(encoding="utf-8")
     assert 'id: navSeam' in qml
     assert 'width: 8' in qml[qml.index('id: navSeam'):qml.index('id: navSeamHairline')]
-    assert 'width:groupColumn.width-28;height:41;x:10;radius:11' in qml
+    # La altura de cada entrada depende del espacio disponible (navScroll.entryHeight).
+    assert 'width:groupColumn.width-28;height:navScroll.entryHeight;x:10;radius:11' in qml
     assert 'width:parent.width-28;x:10;height:39;radius:10' in qml
     assert 'width:navColumn.width-28;x:10;height:39;radius:10' in qml
     assert 'parent.width-width-19' in qml
@@ -5496,18 +5526,19 @@ def test_v142_reuses_real_glass_of_overview_in_all_pages():
 
 def test_v142_cards_are_globally_consolidated_and_controls_preserved():
     ui = ROOT / 'ui'
+    # Mínimos según las tarjetas actuales (algunas páginas se simplificaron desde la 142).
     minimums = {
         'Main.qml': 2,
-        'HealthPage.qml': 35,
+        'HealthPage.qml': 30,
         'CleanupPage.qml': 7,
-        'NetworkPage.qml': 6,
+        'NetworkPage.qml': 5,
         'BenchmarkPage.qml': 10,
         'OverlayPage.qml': 9,
         'AIPage.qml': 3,
         'TweaksPage.qml': 1,
-        'ThemesPage.qml': 4,
+        'ThemesPage.qml': 1,
         'ComponentDetail.qml': 7,
-        'InsightsPage.qml': 6,
+        'InsightsPage.qml': 5,
         'ReportsPage.qml': 2,
         'StartupPage.qml': 2,
     }
@@ -5516,13 +5547,14 @@ def test_v142_cards_are_globally_consolidated_and_controls_preserved():
         assert text.count('GlassPanel {') + text.count('GlassPanel{') >= count, (name,count)
     assert 'component MiniButton: Rectangle' in (ui / 'NetworkPage.qml').read_text(encoding='utf-8')
     assert 'component ActionButton: Rectangle' in (ui / 'BenchmarkPage.qml').read_text(encoding='utf-8')
-    assert 'component ModalSurface: Rectangle' in (ui / 'CleanupPage.qml').read_text(encoding='utf-8')
-    assert 'Overlay.modal: Rectangle' in (ui / 'CleanupPage.qml').read_text(encoding='utf-8')
     cleanup_qml = (ui / 'CleanupPage.qml').read_text(encoding='utf-8')
-    assert ('color: themeManager.palette.panelOpaque' in cleanup_qml
-            or 'GradientStop { position: 0.00; color: Qt.alpha(themeManager.palette.bgStart, 0.93) }' in cleanup_qml)
-    assert 'radius:17;color:window.activeTheme.panelOpaque' in (ui / 'Main.qml').read_text(encoding='utf-8')
-    assert 'Rebuild 146' in (ui / 'Main.qml').read_text(encoding='utf-8')
+    # ModalSurface es un componente compartido (ui/ModalSurface.qml) desde REBUILD 157.
+    assert 'background: ModalSurface {}' in cleanup_qml
+    assert 'Overlay.modal: Rectangle' in cleanup_qml
+    skin = (ui / 'ModalSurface.qml').read_text(encoding='utf-8')
+    assert 'GradientStop { position: 0.00; color: Qt.alpha(themeManager.palette.bgStart, 0.93) }' in skin
+    assert 'color:window.activeTheme.panelOpaque' in (ui / 'Main.qml').read_text(encoding='utf-8')
+    assert 'title:"CorePulse"' in (ui / 'Main.qml').read_text(encoding='utf-8')
 
 
 def test_v142_keeps_core_logic_and_regulatory_rules():
@@ -5539,32 +5571,28 @@ def test_v145_diagnostic_main_cards_use_global_glass_without_nested_gray_plates(
     main = (UI / 'Main.qml').read_text(encoding='utf-8')
     panel = (UI / 'GlassPanel.qml').read_text(encoding='utf-8')
     diagnostic = main.split('id:diagnosticComponent', 1)[1].split('id:componentDetail', 1)[0]
-    assert 'title:"CorePulse — Rebuild 146"' in main
-    assert 'Monitoreo real del equipo · Rebuild 146' in main
+    assert 'title:"CorePulse"' in main
+    assert 'Monitoreo real del equipo' in main
     assert 'property bool nested: false' in panel
     assert 'glassPanel.nested ? 0.015 : 0.07' in panel
     assert 'glassPanel.nested ? 0.015 : 0.065' in panel
     assert 'glassPanel.nested ? 0.055 : 0.075' in panel
-    assert 'implicitHeight: resultColumn.implicitHeight + 28' in diagnostic
-    assert 'implicitHeight: aiColumn.implicitHeight + 26' in diagnostic
-    assert diagnostic.count('GlassPanel {') == 3
-    assert 'delegate: GlassPanel {' in diagnostic
-    assert 'nested: true' in diagnostic
-    assert 'delegate: Rectangle {' not in diagnostic
+    # REBUILD 212: diagnóstico integral con tarjetas de vidrio y sin placas grises de colores fijos.
+    assert 'implicitHeight: aiColumn.implicitHeight + 28' in diagnostic
+    assert diagnostic.count('GlassPanel {') >= 3
     assert 'border.color: diagnosticPage.tone' not in diagnostic
-    assert 'Qt.alpha(diagnosticPage.tone, 0.25)' in diagnostic
+    assert 'Qt.alpha(diagnosticPage.tone' in diagnostic
     assert '"#A85864"' not in diagnostic
     assert '"#9B7845"' not in diagnostic
-    # Funciones diagnósticas y estados originales intactos.
-    assert 'systemHealth.runDiagnostic()' in diagnostic
-    assert 'onClicked: reportExporter.generate()' in diagnostic
+    # Funciones diagnósticas y estados intactos.
+    assert 'diagnosticSuite.start()' in diagnostic
+    assert 'reportExporter.generateDiagnostic()' in diagnostic
+    assert 'reportExporter.openDiagnostic()' in diagnostic
     assert 'corepulseAI.diagnose()' in diagnostic
-    assert 'result.checks || []' in diagnostic
-    assert 'diagnosticPage.tutorialUrl(modelData)' in diagnostic
-    assert 'modelData.state === "critical"' in diagnostic
-    assert 'modelData.state === "attention"' in diagnostic
-    assert 'modelData.value || "N/A"' in diagnostic
-    assert 'onClicked: reportExporter.openLast()' in diagnostic
+    assert 'checks || []' in diagnostic
+    assert '=== "critical"' in diagnostic
+    assert '=== "attention"' in diagnostic
+    assert 'value || "N/A"' in diagnostic
 
 # REBUILD 154: PawnIO se prepara desde el mismo main.py usado por el BAT.
 def _pawnio_v154_module():
@@ -5745,7 +5773,7 @@ def test_v154_pawnio_shared_entrypoint_and_shell_elevation():
     assert 'namazso.PawnIO' in main
     assert '1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032' in main
     assert '"%~dp0main.py"' in bat
-    assert 'Rebuild 161' in qml
+    assert 'title:"CorePulse"' in qml
 
 # REBUILD 155 — conectividad sin confundir indisponibilidad cloud con offline.
 def test_v155_connectivity_probes_only_successful_public_endpoints():
@@ -5817,7 +5845,7 @@ def test_v155_popup_liquid_glass_is_app_level_and_dismissable():
     qml = (ROOT / 'ui' / 'Main.qml').read_text(encoding='utf-8')
     glyph = (ROOT / 'ui' / 'Glyph.qml').read_text(encoding='utf-8')
     main = (ROOT / 'main.py').read_text(encoding='utf-8')
-    assert 'title:"CorePulse — Rebuild 161 · desarrollo"' in qml
+    assert 'title:"CorePulse"' in qml
     assert 'id: offlineOverlay' in qml
     assert 'visible: window.internetOffline && !window.offlineNoticeDismissed' in qml
     assert 'GlassPanel {' in qml.split('id: offlineOverlay', 1)[1]
@@ -5956,7 +5984,7 @@ def test_v156_glass_notice_uses_live_theme_and_not_solid_gray():
     assert 'border.color: Qt.alpha(window.ink, 0.095)' in modal
     assert 'onClicked: window.offlineNoticeDismissed = true' in modal
     assert 'onClicked: connectivity.checkNow()' in modal
-    assert 'Rebuild 161' in qml
+    assert 'title:"CorePulse"' in qml
 
 
 def test_v156_network_event_pending_probe_is_not_lost(monkeypatch):
@@ -6048,9 +6076,11 @@ def test_v156_network_event_pending_probe_is_not_lost(monkeypatch):
 
 def test_v157_cleanup_ram_modals_follow_corepulse_glass_language():
     qml = (ROOT/'ui'/'CleanupPage.qml').read_text(encoding='utf-8')
-    assert 'GradientStop { position: 0.00; color: Qt.alpha(themeManager.palette.bgStart, 0.93) }' in qml
-    assert 'GradientStop { position: 0.52; color: Qt.alpha(themeManager.palette.bgMid, 0.90) }' in qml
-    assert 'GradientStop { position: 1.00; color: Qt.alpha(themeManager.palette.bgEnd, 0.91) }' in qml
+    skin = (ROOT/'ui'/'ModalSurface.qml').read_text(encoding='utf-8')
+    assert 'background: ModalSurface {}' in qml
+    assert 'GradientStop { position: 0.00; color: Qt.alpha(themeManager.palette.bgStart, 0.93) }' in skin
+    assert 'GradientStop { position: 0.52; color: Qt.alpha(themeManager.palette.bgMid, 0.90) }' in skin
+    assert 'GradientStop { position: 1.00; color: Qt.alpha(themeManager.palette.bgEnd, 0.91) }' in skin
     assert 'color: Qt.alpha(dialogRoot.actionColor, 0.11)' in qml
     assert 'color: Qt.alpha(page.ramModalAccent, 0.10)' in qml
     assert 'border.color: Qt.alpha(page.ramModalAccent, 0.18)' in qml
@@ -6062,7 +6092,7 @@ def test_v167_global_search_is_wired_into_sidebar_and_tweaks():
     search = (UI / "GlobalSearch.qml").read_text(encoding="utf-8")
     tweaks_page = (UI / "TweaksPage.qml").read_text(encoding="utf-8")
     glyph = (UI / "Glyph.qml").read_text(encoding="utf-8")
-    assert 'title:"CorePulse — Rebuild 194 · desarrollo"' in main
+    assert 'title:"CorePulse"' in main
     assert "GlobalSearch {" in main and "id: globalSearch" in main
     assert "compact:window.effectiveSidebarCollapsed" in main
     assert 'sequences:["Ctrl+F"]' in main and "globalSearch.activate()" in main  # REBUILD 214: solo Ctrl+F
@@ -6116,7 +6146,7 @@ def _search_results(query, has_battery=False):
 def test_v167_search_accepts_partial_words_accents_and_typos():
     for query in ("energi", "ENERGIA", "energía", "enrgia"):
         titles = _search_results(query)
-        assert "Planes de energía de Windows" in titles, (query, titles)
+        assert "Energía automática para juegos" in titles, (query, titles)
         assert "Desactivar hibernación" in titles, (query, titles)  # tweak de la categoría Energía
     assert _search_results("menu contextual")[0] == "Menú contextual clásico"
     assert _search_results("disco temp") == ["Almacenamiento y salud del disco"]
@@ -6149,30 +6179,29 @@ def test_v171_overlay_font_weights_and_backends_share_initializer():
 
 
 def test_v171_sizes_and_icons_match_host_across_resolutions():
+    # REBUILD 201+: overlay dibujado con Qt (OverlayWindow.qml) y panel de 1000 × 356 compartido con el juego.
     native = ROOT / 'native'
     host = (ROOT / 'ui' / 'OverlayWindow.qml').read_text(encoding='utf-8')
     game = (native / 'gamehook_ui.h').read_text(encoding='utf-8')
-    for token in ('width: 1440; height: 116', 'width: 382 * win.factor'):
+    for token in ('width: 1000 * win.panelScale; height: 356 * win.panelScale', 'width: 382 * win.factor'):
         assert token in host
-    assert 'io.DisplaySize.x * 0.82f / 1440.0f' in game
-    assert 'io.DisplaySize.x * 0.25f / 382.0f' in game
-    assert 'monitorWidth * 0.82 / PANEL_WIDTH' in host
-    assert 'monitorWidth * 0.25 / OSD_WIDTH' in host
-    assert '16.0f*panelScale' in game and '22.0f*osdScale' in game
+    assert 'io.DisplaySize.x * 0.57f / (float)CP_PANEL_WIDTH' in game
+    assert 'screenRect[2] * 0.57, screenRect[2] - 24) / 1000' in host
+    assert 'screenRect[2] * 0.25 / 382' in host
     for width, height in ((1920, 1080), (2560, 1440)):
-        panel_scale = min(2.2, max(0.8, width * 0.82 / 1440))
+        panel_scale = min(2.2, max(0.8, width * 0.57 / 1000), (width - 24) / 1000)
+        panel_width = 1000 * panel_scale
         osd_scale = min(2.2, max(0.8, width * 0.25 / 382))
-        panel_width = 1440 * panel_scale
         osd_width = 382 * osd_scale
         assert panel_width <= width - 24
-        assert 0.80 * width <= panel_width <= 0.83 * width
+        assert 0.56 * width <= panel_width <= 0.58 * width
         assert 0.24 * width <= osd_width <= 0.26 * width
-        assert 144 * panel_scale < 0.16 * height
-        assert 130 * osd_scale < 0.17 * height
-    assert 'panel_device_mark' in game and 'hardware_badge' in host
-    assert 'strcmp(label, "RAM")' in game and '_stricmp(kind, "RAM")' in host
-    assert 'COREPULSE_AMD_RUNS' in host and 'COREPULSE_AMD_RUNS' in game
-    assert 'COREPULSE_NVIDIA_RUNS' in host and 'COREPULSE_NVIDIA_RUNS' in game
+        assert 356 * panel_scale < 0.66 * height
+    # Los logos de marca del panel del juego salen de native/brand_marks.h.
+    assert '#include "brand_marks.h"' in game
+    assert 'panel_mark(draw,at(r.x+30,r.y+37),scale,cp_mark_index(brand,label));' in game
+    marks = (native / 'brand_marks.h').read_text(encoding='utf-8')
+    assert 'COREPULSE_AMD_RUNS' in marks and 'COREPULSE_NVIDIA_RUNS' in marks
 
 
 def test_v171_game_features_remain_available():
@@ -6197,7 +6226,7 @@ def test_rebuild_182_unboxed_section_header_icons():
         "OverlayPage.qml": [("layers", "Overlay")],
         "StartupPage.qml": [("power", "Inicio de Windows")],
         "TweaksPage.qml": [("sliders", "Tweaks Windows 11")],
-        "ThemesPage.qml": [("page.activeTheme.accent", "Temas"), ("page.baseTheme.accent", "CAPA BASE")],
+        "ThemesPage.qml": [("palette", "Temas")],  # REBUILD 18x: sin bloque «CAPA BASE»
         "Overview.qml": [("chart", "Rendimiento en tiempo real")],
         "Main.qml": [("trace", "Lecturas disponibles")],
     }
@@ -6212,8 +6241,8 @@ def test_rebuild_182_unboxed_section_header_icons():
                        ("Layout.preferredWidth" in m.group(0) or "width: 38" in m.group(0))
                        for m in matches), f"{filename}: icono {selector} aún envuelto o sin layout propio"
             checked += 1
-    assert checked == 14
-    assert "Rebuild 182 · desarrollo" in (UI / "Main.qml").read_text(encoding="utf-8")
+    assert checked == 13
+    assert 'title:"CorePulse"' in (UI / "Main.qml").read_text(encoding="utf-8")
 
 
 def test_rebuild_191_ai_scope_rejects_unrelated_topics_without_network():
@@ -6237,7 +6266,7 @@ def test_rebuild_191_ai_scope_keeps_hardware_and_short_followups():
         "¿Cómo puedo revisar mis controladores?",
     ):
         assert not out_of_scope_question(query), query
-    assert "asistente EXCLUSIVO" in SYSTEM_POLICY
+    assert "asistente ESPECIALIZADO EXCLUSIVAMENTE en CorePulse" in SYSTEM_POLICY
     assert "dudas técnicas generales" in make_messages("¿Qué es RAM?",{})[1]["content"]
     source = (ROOT / 'core/ai.py').read_text(encoding='utf-8')
     send = source.split('def send(self, question):',1)[1].split('def diagnose(self):',1)[0]

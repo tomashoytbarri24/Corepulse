@@ -83,7 +83,8 @@ Los casos de integración (CPI-01 a CPI-05), rendimiento (CPR-01 a CPR-06) y seg
 - Las pruebas de integración, rendimiento y seguridad deben aprobarse al 100 %.
 - Las pruebas de cada versión nueva (REBUILD 218 a 220) deben aprobarse al 100 %.
 - Ninguna versión nueva puede agregar fallos respecto de la versión anterior (Definition of Done).
-- Las pruebas que dependen de textos de pantallas se reescriben para verificar comportamiento.
+- Toda la suite debe aprobarse al 100 %; solo se aceptan pruebas omitidas por un motivo del equipo, que la propia prueba informa.
+- Si una versión cambia o retira una pantalla, actualiza en esa misma versión las pruebas que la verifican. No se arrastran fallos heredados.
 
 ## 9. Cómo ejecutar las pruebas
 
@@ -116,44 +117,49 @@ Las pruebas de interfaz usan Qt sin ventana (`QT_QPA_PLATFORM=offscreen`). Las p
 
 ## 11. Resultados al cierre de la Fase 3
 
-Ejecución del 3 de diciembre de 2026 sobre REBUILD 220:
+Ejecución del 8 de diciembre de 2026 sobre REBUILD 220, después de poner al día la suite:
 
-| Archivo | Tipo | Aprobadas | Fallidas | Total |
-|---|---|---|---|---|
-| test_integracion.py | Integración | 5 | 0 | 5 |
-| test_rendimiento.py | Rendimiento | 5 | 0 | 5 |
-| test_seguridad.py | Seguridad | 10 | 0 | 10 |
-| test_rebuild_220_gpu_integrada.py | Regresión (GPU integrada) | 11 | 0 | 11 |
-| test_rebuild_220_sin_internet.py | Regresión (sin Internet y Tendencias) | 5 | 0 | 5 |
-| test_rebuild_219_igpu_trends_scroll.py | Regresión (REBUILD 219) | 6 | 0 | 6 |
-| test_rebuild_218_igpu_tweaks_trends.py | Regresión (REBUILD 218) | 6 | 0 | 6 |
-| test_rebuild_212_single_analysis.py | Regresión (análisis único) | 1 | 0 | 1 |
-| test_rebuild_208_ai_ui.py | Regresión (interfaz de IA) | 7 | 0 | 7 |
-| test_cloud_ai.py | Unitarias (CorePulse AI) | 36 | 0 | 36 |
-| test_overlay_activation.py | Unitarias (overlay) | 37 | 0 | 37 |
-| test_game_sessions.py | Unitarias (sesiones de juego y banners) | 15 | 0 | 15 |
-| test_sensor_startup.py | Unitarias (sensores) | 10 | 0 | 10 |
-| test_health_reports.py | Unitarias (informes) | 7 | 0 | 7 |
-| test_panel_rapido.py | Unitarias (panel rápido) | 7 | 0 | 7 |
-| test_diagnostic_suite.py | Unitarias (diagnóstico integral) | 6 | 0 | 6 |
-| test_benchmark_excel.py | Unitarias (exportación a Excel) | 2 | 0 | 2 |
-| test_runtime.py | Unitarias (arranque) | 13 | 1 | 14 |
-| test_speedtest_live.py | Unitarias (prueba de velocidad) | 9 | 1 | 10 |
-| test_rebuild_193_persistent_permissions.py | Regresión (permisos) | 1 | 3 | 4 |
-| test_rebuild.py | Regresión general | 268 | 87 | 355 |
-| **Total** | | **467** | **92** | **559** |
+| Archivo | Tipo | Aprobadas | Omitidas | Fallidas | Total |
+|---|---|---|---|---|---|
+| test_integracion.py | Integración | 5 | 0 | 0 | 5 |
+| test_rendimiento.py | Rendimiento | 5 | 0 | 0 | 5 |
+| test_seguridad.py | Seguridad | 10 | 0 | 0 | 10 |
+| test_rebuild_220_gpu_integrada.py | Regresión (GPU integrada) | 11 | 0 | 0 | 11 |
+| test_rebuild_220_sin_internet.py | Regresión (sin Internet y Tendencias) | 5 | 0 | 0 | 5 |
+| test_rebuild_219_igpu_trends_scroll.py | Regresión (REBUILD 219) | 6 | 0 | 0 | 6 |
+| test_rebuild_218_igpu_tweaks_trends.py | Regresión (REBUILD 218) | 6 | 0 | 0 | 6 |
+| test_rebuild_212_single_analysis.py | Regresión (análisis único) | 1 | 0 | 0 | 1 |
+| test_rebuild_208_ai_ui.py | Regresión (interfaz de IA) | 7 | 0 | 0 | 7 |
+| test_rebuild_193_persistent_permissions.py | Regresión (permisos) | 4 | 0 | 0 | 4 |
+| test_rebuild.py | Regresión general | 354 | 0 | 0 | 354 |
+| test_cloud_ai.py | Unitarias (CorePulse AI) | 36 | 0 | 0 | 36 |
+| test_overlay_activation.py | Unitarias (overlay) | 37 | 0 | 0 | 37 |
+| test_game_sessions.py | Unitarias (sesiones de juego y banners) | 15 | 0 | 0 | 15 |
+| test_sensor_startup.py | Unitarias (sensores) | 9 | 1 | 0 | 10 |
+| test_health_reports.py | Unitarias (informes) | 7 | 0 | 0 | 7 |
+| test_panel_rapido.py | Unitarias (panel rápido) | 7 | 0 | 0 | 7 |
+| test_diagnostic_suite.py | Unitarias (diagnóstico integral) | 6 | 0 | 0 | 6 |
+| test_benchmark_excel.py | Unitarias (exportación a Excel) | 2 | 0 | 0 | 2 |
+| test_runtime.py | Unitarias (arranque) | 13 | 1 | 0 | 14 |
+| test_speedtest_live.py | Unitarias (prueba de velocidad) | 10 | 0 | 0 | 10 |
+| **Total** | | **556** | **2** | **0** | **558** |
 
 **Análisis:**
 
-- Las pruebas de integración, rendimiento y seguridad se aprueban al 100 %, igual que todas las pruebas de las versiones nuevas (REBUILD 208 a 220) y las de IA, overlay, sesiones de juego, sensores, informes, panel rápido, diagnóstico y exportación a Excel.
-- La suite creció de 517 pruebas en la Fase 2 a 559 en la Fase 3, y las aprobadas pasaron de 434 a 467.
-- De las 92 que fallan, 87 están en la regresión general (`test_rebuild.py`), que viene de las primeras versiones. 76 de ellas buscan textos o estructuras de pantallas que el equipo rediseñó o retiró; las demás dependen de lanzadores y rutas antiguos que ya no existen. No corresponden a fallas de funcionamiento.
-- Las 5 restantes (arranque, prueba de velocidad y permisos) son de archivos que ya tenían fallos en la Fase 2 (7 en total); ninguna versión nueva agregó fallos en ellos.
-- Siguen registradas en el Product Backlog (PB17) para reescribirlas de modo que verifiquen comportamiento y no textos.
+- Ninguna prueba falla. La suite pasó de 434 aprobadas de 517 en la Fase 2 (83,9 %) a 556 aprobadas de 558 en la Fase 3, sin fallidas.
+- Las 2 omitidas necesitan leer los sensores de la CPU con `LibreHardwareMonitorLib.dll`. En el equipo de prueba, el Control inteligente de aplicaciones de Windows (Smart App Control) bloquea ese archivo, así que esas dos pruebas se omiten y muestran el motivo. En un equipo sin ese bloqueo se ejecutan normalmente.
+- Los fallos de la Fase 2 venían de la regresión general (`test_rebuild.py`), escrita en las primeras versiones. Casi todos buscaban textos o estructuras de pantallas que el equipo rediseñó o retiró. Cada prueba se revisó con este criterio:
+  - si la función sigue existiendo, ahora se verifica el código actual;
+  - si la función se retiró, se verifica que ya no está y que su reemplazo existe;
+  - se eliminó una sola prueba, la de los tonos WAV de audio, porque los reemplazó la prueba WASAPI y ese contrato ya lo cubre otra prueba.
+- Al ponerlas al día aparecieron tres errores reales de la aplicación, que se corrigieron:
+  - el registro de Tweaks y la vista previa de duplicados de Limpieza usaban la barra de desplazamiento nativa de Windows en lugar de la de CorePulse;
+  - la búsqueda global (Ctrl+F) mostraba funciones retiradas en la REBUILD 214;
+  - además, «Game Boost» llevaba a una página que ya no existe.
 
 ## 12. Pendientes
 
 - Repetir en un notebook real con gráfica integrada la prueba de la REBUILD 220 (VM-05).
 - Probar los avisos sin Internet con una desconexión real (VM-06).
 - Completar la matriz de compatibilidad con un tercer equipo, idealmente con GPU AMD (VM-08).
-- Reescribir las pruebas de `test_rebuild.py` que verifican textos de pantallas (PB17).
+- Ejecutar las 2 pruebas de sensores en un equipo sin el bloqueo de Smart App Control.

@@ -1,3 +1,27 @@
+## REBUILD 220 — Suite de pruebas al día (08-12-2026)
+
+Misma versión 220; no cambia el funcionamiento salvo los tres arreglos de interfaz que se indican al final.
+
+Motivo: en la revisión de la Fase 3 se observó que fallaban 83 de 517 pruebas. Se acumulaban desde la REBUILD 087 porque cada versión registraba «mismos fallos heredados» sin corregirlos. Casi todas buscaban textos o estructuras de pantallas de versiones viejas (008 a 201).
+
+Qué se hizo, prueba por prueba:
+- Si la función sigue existiendo, la prueba ahora verifica el código actual: título «CorePulse» sin número de versión, barra lateral, telemetría, Limpieza de RAM, ventanas modales con `ModalSurface.qml`, Centro de salud con sus tarjetas, confirmaciones con `HealthConfirm`, reinicio con `restartDialog`, overlay Qt con panel de 1000 × 356 y memoria compartida V5, logos de marca, Tendencias con tramos tenues, diagnóstico integral, lanzador con Python 3.12 a 3.15, catálogo de 15 temas y política de CorePulse AI.
+- Si la función se retiró, la prueba verifica que ya no está y que su reemplazo existe: «Análisis de Windows» y «Rendimiento» como tarjetas (REBUILD 213), `ChartBrandIcon` y los tonos WAV de audio. Se borra `test_048_audio_stereo_channels_and_pcm_header`, que probaba la función `ensure_audio_test_tones` de `main.py`; la reemplazó la prueba WASAPI y su contrato sigue cubierto por `test_048_audio_guided_wasapi_preserves_windows_actions`.
+- Las pruebas que cargaban `performance.py` fuera de su paquete ahora lo cargan dentro de `core.health`, para que funcione `from . import hero_catalog`. La prueba de sesión sin DPAPI ya no cambia `os.name` global, que rompía `pathlib` en Windows.
+- `test_rebuild_193_persistent_permissions.py`: los permisos de IA de una cuenta nueva vienen activados (REBUILD 194). `test_runtime.py` espera `pythonw.exe` para la interfaz (REBUILD 197).
+- Dependen del equipo: `test_runtime.py` y `test_sensor_startup.py` se omiten con el motivo a la vista cuando Windows bloquea `LibreHardwareMonitorLib.dll` (Smart App Control).
+
+Arreglos de interfaz que encontraron las pruebas:
+- `ui/TweaksPage.qml`: el registro de la aplicación en lote usaba la barra nativa `ScrollBar`. Ahora usa `ThinScroll`, como el resto de CorePulse.
+- `ui/CleanupPage.qml`: la vista previa de duplicados usaba un `ScrollView` nativo. Ahora es un `Flickable` con `TextArea`, `FastWheelHandler` y `ThinScroll`.
+- `ui/GlobalSearch.qml` (Ctrl+F): se quitan «Perfiles por juego», «Planes de energía por juego» y «Registros de problemas», que se retiraron en la REBUILD 214. «Game Boost» abría la página `gaming`, que ya no existe; ahora abre Sesiones de juego. «Energía automática para juegos» deja de decir «· Perfiles».
+
+Validación (08-12-2026): 556 pruebas aprobadas, 0 fallidas y 2 omitidas por el bloqueo de Smart App Control en el equipo de prueba (558 en total). Las dos ventanas modificadas (registro de Tweaks y duplicados de Limpieza) se abrieron sin ventana y sin avisos QML nuevos. La búsqueda de «game boost» lleva a Sesiones de juego.
+
+Pendiente: el módulo «performance» de `ui/HealthPage.qml` (planes de energía, juego activo y energía automática) ya no tiene acceso desde la interfaz desde que se retiró su tarjeta y su entrada de búsqueda en la REBUILD 213. Solo se llega por la ruta interna `health_performance`. Tampoco se llama nunca a `query_hardware_with_legacy` en `core/monitoring/telemetry.py`. Hay que decidir si se reconectan o se borran.
+
+---
+
 ## REBUILD 220 — GPU integrada directa, scroll, avisos sin Internet y Tendencias continuas (03-12-2026)
 
 Base: REBUILD 219 íntegra.

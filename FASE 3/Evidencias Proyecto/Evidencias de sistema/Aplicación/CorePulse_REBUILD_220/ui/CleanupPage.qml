@@ -462,19 +462,30 @@ Item {
             spacing: 12
             Text { text: "Copias idénticas verificadas"; color: "#E5B768"; font.pixelSize: 18; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Text { text: info.duplicateFolder + "\n" + info.duplicateFiles + " copias · " + info.duplicateWasted + " repetidos · SHA-256"; color: page.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-            ScrollView {
-                id: duplicatePreviewScroll
+            // Vista previa con la barra ThinScroll de CorePulse (antes, ScrollView con barra nativa).
+            Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true
-                FastWheelHandler { scrollTarget: duplicatePreview }
-                TextArea {
-                    id: duplicatePreview
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
-                    text: info.duplicatePreview
-                    color: page.ink; font.pixelSize: 10
-                    background: Rectangle { color: themeManager.palette.panelRaised; radius: 10; border.width: 1; border.color: page.edge }
+                Rectangle { anchors.fill: parent; anchors.rightMargin: 12; color: themeManager.palette.panelRaised; radius: 10; border.width: 1; border.color: page.edge }
+                Flickable {
+                    id: duplicatePreviewScroll
+                    anchors.fill: parent; anchors.rightMargin: 12
+                    clip: true; interactive: false
+                    boundsBehavior: Flickable.StopAtBounds
+                    FastWheelHandler { scrollTarget: duplicatePreviewScroll }
+                    TextArea.flickable: TextArea {
+                        id: duplicatePreview
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.Wrap
+                        text: info.duplicatePreview
+                        color: page.ink; font.pixelSize: 10
+                        background: null
+                    }
+                }
+                ThinScroll {
+                    target: duplicatePreviewScroll
+                    anchors.top: parent.top; anchors.bottom: parent.bottom
+                    anchors.right: parent.right
                 }
             }
             ActionButton { text: "Cerrar"; Layout.alignment: Qt.AlignRight; accent: "#E5B768"; onClicked: duplicatesDialog.close() }

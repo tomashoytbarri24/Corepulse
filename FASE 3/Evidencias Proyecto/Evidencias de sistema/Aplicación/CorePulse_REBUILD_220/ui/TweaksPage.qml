@@ -520,26 +520,34 @@ Item {
                     text: "Cada resultado se verifica individualmente. Un fallo no equivale a un cambio aplicado."
                     color: page.muted; font.pixelSize: 11; wrapMode: Text.WordWrap
                 }
-                ListView {
-                    id: batchLogList
+                // Misma barra ThinScroll que el resto de CorePulse (antes, ScrollBar nativo).
+                Item {
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    clip: true; spacing: 9; interactive: false
-                    model: tweaks.batchState.log
-                    FastWheelHandler { scrollTarget: batchLogList }
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 7 }
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: ListView.view.width
-                        height: resultColumn.implicitHeight + 20
-                        radius: 10
-                        color: Qt.alpha(page.raised, 0.46)
-                        ColumnLayout {
-                            id: resultColumn
-                            anchors.left: parent.left; anchors.right: parent.right
-                            anchors.top: parent.top; anchors.margins: 10; spacing: 4
-                            Text { text: modelData.title; color: page.ink; font.bold: true; font.pixelSize: 12 }
-                            Text { Layout.fillWidth: true; text: modelData.message; color: page.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                    ListView {
+                        id: batchLogList
+                        anchors.fill: parent; anchors.rightMargin: 12
+                        clip: true; spacing: 9; interactive: false
+                        model: tweaks.batchState.log
+                        FastWheelHandler { scrollTarget: batchLogList }
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: resultColumn.implicitHeight + 20
+                            radius: 10
+                            color: Qt.alpha(page.raised, 0.46)
+                            ColumnLayout {
+                                id: resultColumn
+                                anchors.left: parent.left; anchors.right: parent.right
+                                anchors.top: parent.top; anchors.margins: 10; spacing: 4
+                                Text { text: modelData.title; color: page.ink; font.bold: true; font.pixelSize: 12 }
+                                Text { Layout.fillWidth: true; text: modelData.message; color: page.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                            }
                         }
+                    }
+                    ThinScroll {
+                        target: batchLogList
+                        anchors.top: parent.top; anchors.bottom: parent.bottom
+                        anchors.right: parent.right
                     }
                 }
         }

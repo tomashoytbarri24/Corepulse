@@ -43,11 +43,15 @@ def test_ai_hardware_permission_opt_in_is_per_account_and_persistent(tmp_path, m
     ns = _load_functions(ROOT/'core/ai.py', names)
     read, save = ns['read_ai_telemetry_permissions'], ns['save_ai_telemetry_permissions']
     email_a, email_b = 'tester@example.com', 'another@example.com'
+    # REBUILD 194: una cuenta sin decisión guardada parte con el contexto técnico activo.
+    assert read(email_a) == {'hardware': True, 'history': True}
+    assert save(email_a, hardware=False, history=False) is True
     assert read(email_a) == {'hardware': False, 'history': False}
     assert save(email_a, hardware=True, history=True) is True
     assert read(email_a) == {'hardware': True, 'history': True}
     assert read('TESTER@example.com') == {'hardware': True, 'history': True}
-    assert read(email_b) == {'hardware': False, 'history': False}
+    # La decisión de una cuenta no se comparte con otra (que sigue con el valor inicial).
+    assert read(email_b) == {'hardware': True, 'history': True}
     raw = (tmp_path/'CorePulse'/'ai-telemetry-permissions.json').read_text('utf-8')
     assert email_a not in raw and email_b not in raw
     assert save(email_a, hardware=False, history=True) is True
@@ -64,7 +68,7 @@ def test_qml_direct_start_only_after_ookla_terms_and_still_exposes_revoke():
     assert 'if (speedInfo.termsAccepted)' in qml
     assert 'networkSpeedTest.start("ookla")' in qml
     assert 'page.confirmSpeedTest = true' in qml
-    assert 'networkSpeedTest.startWithConsent("ookla",accepted)' in qml
+    assert 'networkSpeedTest.startWithConsent("ookla", accepted)' in qml
     assert 'networkSpeedTest.forgetOoklaTerms()' in qml
     assert 'accepted = bool(ookla_terms_accepted) or read_ookla_acceptance()' in backend
     assert 'ookla_terms_accepted=accepted' in backend
@@ -85,4 +89,5 @@ def test_ai_restores_only_explicit_per_account_permissions_and_does_not_send_on_
     assert 'self._history_consent and temporal_question' in core
     assert 'onToggled: corepulseAI.allowHardware(checked)' in ui
     assert 'onToggled: corepulseAI.allowHistory(checked)' in ui
-    assert 'recordar decisión' in ui
+    # REBUILD 194: el panel «Privacidad» explica que la decisión se guarda por cuenta.
+    assert 'Las decisiones se guardan para cada cuenta.' in ui

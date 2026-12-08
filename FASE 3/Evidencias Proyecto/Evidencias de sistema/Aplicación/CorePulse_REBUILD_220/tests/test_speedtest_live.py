@@ -173,5 +173,5 @@ def test_speedtest_progress_and_results_remain_separate_from_live_indication():
     assert 'speedInfo.result.download_mbps' in qml
     assert 'speedInfo.result.upload_mbps' in qml
     assert 'speedInfo.result.packet_loss_percent' in qml
-    assert 'networkSpeedTest.startWithConsent("ookla",accepted)' in qml
+    assert 'networkSpeedTest.startWithConsent("ookla", accepted)' in qml
     assert 'speedInfo.result.ok' in qml

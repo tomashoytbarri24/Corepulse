@@ -132,6 +132,17 @@ def test_startup_is_bounded_when_sensor_is_unavailable(monkeypatch):
     finally: obj.close()
 
 
+def _sensor_blocked_reason():
+    """Motivo por el que este equipo no puede cargar el sensor de CPU, o None."""
+    import subprocess
+    from core import runtime
+    probe=subprocess.run(runtime.child_command('cpu-probe'),capture_output=True,text=True,
+                         encoding='utf-8',errors='replace',timeout=20)
+    if probe.returncode!=0 and 'LibreHardwareMonitorLib' in probe.stderr:
+        return 'Windows bloquea LibreHardwareMonitorLib.dll en este equipo (Smart App Control)'
+    return None
+
+
 @pytest.mark.skipif(os.name!='nt',reason='Windows worker')
 def test_actual_stream_first_response_and_shutdown():
     began=time.monotonic()
@@ -139,6 +150,9 @@ def test_actual_stream_first_response_and_shutdown():
     try:
         while time.monotonic()-began<12 and stream.latest() is None:
             time.sleep(.05)
+        if stream.latest() is None:
+            reason=_sensor_blocked_reason()
+            if reason: pytest.skip(reason)
         assert stream.latest() is not None
         process=stream._process
         assert process is not None

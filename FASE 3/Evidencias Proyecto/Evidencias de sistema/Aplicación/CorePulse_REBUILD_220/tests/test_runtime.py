@@ -10,6 +10,8 @@ from core import runtime
 def test_sensor_child_runs_without_bootstrapping_or_opening_ui():
     result = subprocess.run(runtime.child_command('cpu-probe'), capture_output=True,
                             text=True, encoding='utf-8', errors='replace', timeout=20)
+    if result.returncode != 0 and 'LibreHardwareMonitorLib' in result.stderr:
+        pytest.skip('Windows bloquea LibreHardwareMonitorLib.dll en este equipo (Smart App Control)')
     assert result.returncode == 0, result.stderr
     sample = json.loads(result.stdout.strip().splitlines()[-1])
     assert 'temp' in sample
@@ -72,7 +74,8 @@ def test_chosen_admin_relaunch_preserves_quoted_arguments_and_exits_parent(monke
     assert runtime.ensure_administrator() == 0
     assert len(calls) == 1
     executable, parameters, directory = calls[0]
-    assert executable == sys.executable and directory == str(runtime.ROOT)
+    # REBUILD 197: la interfaz se relanza con pythonw.exe (sin consola) cuando existe.
+    assert executable == runtime.gui_executable() and directory == str(runtime.ROOT)
     assert '"C:/Reporte con espacios/lectura á.json"' in parameters
     assert parameters.endswith('--corepulse-elevated')
     assert ('main.py' in parameters) is (not frozen)
